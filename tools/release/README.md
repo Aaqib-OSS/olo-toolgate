@@ -42,6 +42,14 @@ or containment evidence. Issue #339's Linux rootless, runtime and publication
 acceptance remains required before promoting runnable starters. Promote the
 matching tested worker bytes; do not rebuild or substitute a different image.
 
+Manual development builds prepare a worker candidate with the same OCI builder
+before any container or package build and export its verified manifest digest
+to the child package builders. Release assets retain `jvm-worker.oci.tar` and
+`starter-jvm-image.json` under the release checksum manifest. The metadata
+remains `not-qualified`: this path runs no containment acceptance and does not
+publish a managed runtime or worker/broker registry images. Downloadable
+candidate bytes do not establish runnable starter qualification.
+
 Development and production releases also publish `.olotool` archives separately:
 all Java tool/mock example projects, all configured `core-mcp` packages, and
 every exact archive embedded in a released bot. Immutable test/conformance

@@ -81,6 +81,8 @@ aliases. Production `latest` is unchanged.
   artifacts, every bot configuration's `.olo` bundle, `olo-profiles-<version>.json`,
   standalone core/Java example and embedded bot `.olotool` packages with
   `olo-tools-<version>.json`,
+  the matching starter JVM candidate `jvm-worker.oci.tar` and
+  `starter-jvm-image.json` (marked `not-qualified`),
   release notes, licenses, checksums and development metadata. The bot inventory
   must be complete, including both hotswap variants. Each bundle contains its
   exact required tool/trigger packages; users do not compile them separately.
@@ -94,6 +96,12 @@ Maven registry publication remains disconnected for development runs. Java JARs
 and POM are included as release assets. Windows ZIPs remain internal installer
 inputs. Development metadata explicitly records `verification: not-run` and
 `tests: not-run`.
+
+The build prepares the starter JVM OCI candidate before packaging and passes
+its verified manifest digest to the bot/tool builders. The attached archive is
+the matching build input, not managed Tool Host or worker/broker registry
+publication. Linux containment and published-artifact execution acceptance
+remain required before treating the starters as qualified to run.
 
 Use the existing `development-release` environment with `DOCKERHUB_USERNAME` and
 `DOCKERHUB_TOKEN`. Optional repository variable `DOCKERHUB_NAMESPACE` overrides the

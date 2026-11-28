@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 from publication import public_asset
 from tools.release.bundle import checksum_assets
 from tools.release import development_source, github_release, images as image_publication
+from tools.ci import starter_jvm_image
 
 HELM_IMAGE = 'alpine/helm:3.17.3'
 IMAGES = {name: 'olo-toolgate-'+name for name in ('control', 'gateway', 'quickstart', 'device')}
@@ -66,9 +67,19 @@ def startup_gate(image, timeout=180):
         subprocess.run(['docker', 'rm', '-f', container], cwd=ROOT, capture_output=True)
 
 
+def prepare_starter_worker():
+    """Retain the exact candidate bytes whose verified manifest packages will pin."""
+    directory = OUTPUT/'starter-jvm'
+    selected = starter_jvm_image.build(directory)
+    shutil.copyfile(directory/starter_jvm_image.ARCHIVE, ASSETS/starter_jvm_image.ARCHIVE)
+    shutil.copyfile(directory/'image.json', ASSETS/'starter-jvm-image.json')
+    os.environ['TOOLGATE_JVM_IMAGE_DIGEST'] = selected
+
+
 def build():
     ASSETS.mkdir(parents=True, exist_ok=True)
     info = metadata()
+    prepare_starter_worker()
     version = info['binaryVersion']
     common = ['--build-arg', 'VERSION='+version, '--build-arg', 'REVISION='+info['commit'],
               '--build-arg', 'BUILD_NUMBER='+os.environ['GITHUB_RUN_NUMBER']+' ('+info['commit'][:7]+')']
@@ -174,6 +185,8 @@ def publish():
         'Source branch: `'+info['sourceBranch']+'`.\n\n'
         'No CI verification, tests, scans or smoke tests were run; the Quickstart image only had to start and become ready. '
         'Maven registry publication is disabled.\n\n'
+        'Starter packages pin the attached JVM worker OCI candidate. Its metadata is not-qualified; '
+        'this release does not establish managed runtime, worker/broker publication or execution acceptance.\n\n'
         'Library version: `'+info['libraryVersion']+'`. Container digests and checksums are attached.\n\n'
         +(ASSETS/'RELEASE-NOTES.md').read_text(encoding='utf-8'), encoding='utf-8')
     github_release.publish(run, repo, info['releaseTag'], info['commit'], ASSETS,
