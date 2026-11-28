@@ -26,12 +26,14 @@ class LangGraphImageReleaseTests(unittest.TestCase):
             '$PWD/apps/langgraph-runtime/tests:/workspace/apps/langgraph-runtime/tests:ro',
             '$PWD/tools/workflows:/workspace/tools/workflows:ro',
             '$PWD/examples/native-graphs:/workspace/examples/native-graphs:ro',
-            '$PWD/bot/configurations/text-summary:/workspace/bot/configurations/text-summary:ro',
+            '$PWD/bot/configurations:/workspace/bot/configurations:ro',
+            '$PWD/bot/bundle.py:/workspace/bot/bundle.py:ro',
+            '$PWD/tests/ci/starter_fixture.py:/workspace/tests/ci/starter_fixture.py:ro',
         ])
         self.assertEqual('/workspace/apps/langgraph-runtime/tests', command[command.index('-s') + 1])
         for mount in mounts:
             source = mount.split(':')[0].replace('$PWD', str(ROOT))
-            self.assertTrue(Path(source).is_dir(), source)
+            self.assertTrue(Path(source).is_dir() or Path(source).is_file(), source)
         self.assertIn('--read-only', command)
         self.assertEqual('none', command[command.index('--network') + 1])
         self.assertIn('--target verification', script)

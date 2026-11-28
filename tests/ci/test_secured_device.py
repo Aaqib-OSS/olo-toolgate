@@ -71,6 +71,28 @@ class DeviceExecutionTests(unittest.TestCase):
         path.write_text(value if isinstance(value, str) else json.dumps(value), encoding='utf-8')
         return {execution.VARIABLE: str(path)}
 
+    def test_duplicate_configuration_keys_are_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for value in ('{"execution":{},"execution":{"stateDirectory":"/var/lib/olo-toolgate/runtimes"}}',
+                          '{"execution":{"stateDirectory":"wrong","stateDirectory":"/var/lib/olo-toolgate/runtimes"}}'):
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'Duplicate'):
+                    execution.load(self.write(directory, value))
+
+    def test_current_mount_is_applied_atomically_and_repeated_start_preserves_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'client.json'
+            saved = {'serverUrl': 'https://gateway.example', 'identity': {'keyId': 'existing-key'}}
+            path.write_text(json.dumps(saved))
+            mounted = {'execution': {'stateDirectory': '/var/lib/olo-toolgate/runtimes'}}
+            execution.configure(path, mounted)
+            expected = json.loads(path.read_text());stamp = path.stat().st_mtime_ns
+            self.assertEqual(saved['identity'], expected['identity'])
+            self.assertEqual(saved['serverUrl'], expected['serverUrl'])
+            self.assertEqual(mounted['execution'], expected['execution'])
+            execution.configure(path, mounted)
+            self.assertEqual(stamp, path.stat().st_mtime_ns)
+            self.assertEqual([], list(Path(directory).glob('*.next')))
+
     def test_without_the_variable_the_configuration_is_kept(self):
         saved = {'serverUrl': 'https://localhost:18451', 'execution': {'stateDirectory': '/var/lib/olo-toolgate/runtimes'}}
         self.assertIsNone(execution.load({}))

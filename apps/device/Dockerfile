@@ -40,6 +40,7 @@ COPY debug/profiled/device-entrypoint.py /opt/toolgate/device_entrypoint.py
 COPY debug/profiled/device.py /opt/toolgate/installation_device.py
 COPY debug/profiled/device-systemctl.sh /usr/bin/systemctl
 COPY apps/device/entrypoint.py /opt/toolgate/device.py
+COPY apps/device/device_execution.py /opt/toolgate/device_execution.py
 COPY examples/langchain/device.py /opt/toolgate/langchain-device.py
 COPY examples/langchain/fixtures /opt/toolgate/fixtures
 COPY LICENSE NOTICE.md /usr/share/licenses/olo-toolgate/

@@ -84,6 +84,10 @@ JVM admission. Its runtime declaration requires `runtimeId=jvm`, `language=java`
 The image provides `/opt/java/openjdk/bin/java` and the trusted
 `/opt/toolgate/qualification.jar` from the
 [JVM image recipe](../../apps/tool-host/packaging/jvm/Containerfile).
+Control package deployment accepts this Java 21 declaration only on a registered
+OCI host. A native-only host, another Java version or a runtime/language mismatch
+is rejected. Deployment compatibility does not establish qualified execution;
+the independent executor pin and admission-time route restrictions still apply.
 
 Before readiness or registration, every configured worker image executes its own
 probe with the actual policy. The JVM probe runs Java, tests socket denial and
@@ -115,7 +119,9 @@ Demo 3 acceptance. Container deployment, all seven packages and release acceptan
 remain subject to the [remaining delivery criteria](../plans/marketplace-demo3-java.md).
 
 The [managed container recipe](../../apps/tool-host/packaging/runtime-container/Containerfile)
-packages a checksum-verified prebuilt Tool Host, systemd and rootless Podman.
+packages a checksum-verified prebuilt Tool Host, systemd, the system D-Bus and
+rootless Podman. The unprivileged supervisor uses the system bus to verify its
+managed unit properties; a root-only systemd private socket is insufficient.
 It is a qualification candidate, not a published Marketplace startup profile.
 Its dedicated named volume at `/var/lib/toolgate-tool-host` must be private and
 owned by UID/GID 1000 after first initialization. Root-owned nonempty volumes,
@@ -209,9 +215,11 @@ invocation future and confirms absence before releasing its identity slot.
 Engine commands have five-second timeouts; failed or unconfirmed teardown fences
 the entire pool. Do not describe that failure as successful worker termination.
 
-`workDir/sandbox-spool` records both container names before either is created. Older
-single-container records are reconciled as legacy worker cleanup; they do not
-supply separated-broker qualification. A restart
+`workDir/sandbox-spool` requires both current worker and broker names before
+either container is created. Single-container, null-broker and unknown-field
+records are unsupported and refuse startup without conversion or deletion. All
+records are validated before service checks or cleanup, so an unsupported record
+preserves the entire recovery set. A restart
 reconciles those names before registration. Corrupt or foreign records refuse
 startup. Preserve the directory alongside the admission spool and result outbox;
 deleting a record is not evidence that a worker or effect was absent. Result
@@ -231,7 +239,9 @@ python tools/security/sandbox.py --service-user <test-user> \
 
 An ordinary user can omit `--service-user` if their user manager delegates all
 required controllers. No runtime or controller absence is skipped by this gate.
-The foundation Rust job executes it on a real delegated service. Its log and JSON
+The foundation Rust job imports the source-verified JVM OCI artifact into its
+local rootless store, verifies that its manifest digest is unchanged, and supplies
+that exact pin to the Java and Python gate on a delegated Linux service. Its log and JSON
 report are under `build/security/sandbox/`, with the image pin, source digest,
 revision and executed test names. Standard Rust tests list the privileged-host
 cases as explicitly ignored; their passing status comes only from this separate
