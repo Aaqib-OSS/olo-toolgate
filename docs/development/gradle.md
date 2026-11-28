@@ -65,13 +65,17 @@ not be addressed by replaying tests or changing the pinned Quarkus version.
 ### Maven Central resolution recovery
 
 `tools/ci/gradle_build.py` provides the shared recovery used by image builds,
-trigger SDK/package checks and Core MCP Java builds. It permits three attempts
+trigger SDK/package checks, Core MCP Java builds and foundation Java commands.
+Each foundation command retains its own directory under `build/ci/gradle/`.
+The runner permits three attempts
 total, with 5- and 15-second delays. Verified false-negative metadata retries
 use `--refresh-dependencies`; HTTP 429 retries preserve the existing cache to
 avoid adding revalidation traffic while Central is throttling the runner.
 Only dependency-resolution HTTP 429 responses from Maven Central, or missing
 metadata whose exact coordinates are independently verified in Central POMs,
-qualify. Every reported missing coordinate must be verified (at most sixteen).
+qualify. A missing Gradle plugin marker is checked at the configured official
+Gradle Plugin Portal: the marker must match the requested plugin ID and version
+exactly. Every reported missing coordinate must be verified (at most sixteen).
 The POM's artifact, group and version must match; unavailable or invalid metadata
 leaves the build failed. No version, lockfile or repository is changed.
 

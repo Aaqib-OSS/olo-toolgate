@@ -4,13 +4,13 @@
 use crate::{broker::Invocation, runner::Ran};
 use olo_toolgate_contracts::v2::ToolInput;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
     },
     time::Duration,
 };
@@ -1234,10 +1234,11 @@ mod tests {
             valid.replace("KillSignal=9\n", ""),
             format!("{valid}KillSignal=9\n"),
         ] {
-            assert!(
-                validate_service_properties(altered.as_bytes(), "/system.slice/toolgate.service")
-                    .is_err()
-            );
+            assert!(validate_service_properties(
+                altered.as_bytes(),
+                "/system.slice/toolgate.service"
+            )
+            .is_err());
         }
     }
     #[test]
@@ -1323,38 +1324,29 @@ mod tests {
         assert!(broker.iter().any(|v| v == "--uidmap=0:2049:1024"));
         assert!(other_broker.iter().any(|v| v == "--uidmap=0:3073:1024"));
         assert!(broker.iter().any(|v| v == "--network=none"));
-        assert!(
-            broker
-                .iter()
-                .any(|v| v == "--entrypoint=/usr/local/bin/olo-toolgate-invocation-broker")
-        );
+        assert!(broker
+            .iter()
+            .any(|v| v == "--entrypoint=/usr/local/bin/olo-toolgate-invocation-broker"));
         assert_eq!(broker.last().unwrap(), "--invocation-broker");
-        assert!(
-            !broker
-                .iter()
-                .any(|v| v.starts_with("--volume") || v.starts_with("--mount"))
-        );
+        assert!(!broker
+            .iter()
+            .any(|v| v.starts_with("--volume") || v.starts_with("--mount")));
 
-        assert!(
-            !first.iter().any(|v| v.starts_with("--volume")
-                || v.starts_with("--mount")
-                || v == "--privileged")
-        );
+        assert!(!first
+            .iter()
+            .any(|v| v.starts_with("--volume") || v.starts_with("--mount") || v == "--privileged"));
         let policy: Value = serde_json::from_str(SECCOMP).unwrap();
         assert_eq!(policy["defaultAction"], "SCMP_ACT_ERRNO");
-        assert!(
-            !policy["syscalls"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|v| v["action"] == "SCMP_ACT_ALLOW")
-                .flat_map(|v| v["names"].as_array().unwrap())
-                .any(|v| [
-                    "socket", "connect", "fork", "vfork", "mount", "unshare", "setns", "ptrace",
-                    "bpf"
-                ]
-                .contains(&v.as_str().unwrap()))
-        );
+        assert!(!policy["syscalls"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v["action"] == "SCMP_ACT_ALLOW")
+            .flat_map(|v| v["names"].as_array().unwrap())
+            .any(|v| [
+                "socket", "connect", "fork", "vfork", "mount", "unshare", "setns", "ptrace", "bpf"
+            ]
+            .contains(&v.as_str().unwrap())));
         std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
