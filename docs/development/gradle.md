@@ -139,6 +139,14 @@ Reports are written inside each module at
 `build/reports/jacoco/test/jacocoTestReport.xml`.
 No minimum coverage threshold is enforced.
 
+The Java protocol suite consumes open SSE responses on dedicated reader threads,
+including when HTTP headers arrive before its completion callback is attached.
+Closing the test server must terminate those readers within five seconds. Its
+Finite-response HTTP requests and raw socket reads have deadlines; CI bounds each protocol
+test/lifecycle method to one minute and emits started-test names and timeout
+thread dumps. A blocked stream therefore fails the component gate without
+waiting for the foundation job's outer timeout.
+
 For editor analysis, install the recommended `SonarSource.sonarlint-vscode`
 extension from VS Code's Extensions panel. SonarLint is now named SonarQube
 for IDE. In IntelliJ IDEA, install SonarQube for IDE from the plugin marketplace.
