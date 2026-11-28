@@ -47,6 +47,24 @@ must be available to the unit. A user-manager service may need administrator
 configuration of its parent delegation. Missing controllers refuse startup;
 removing an I/O limit to make startup succeed changes the security boundary.
 
+The managed runtime container is a privileged outer runtime hosting its own
+systemd and a dedicated unprivileged rootless Tool Host service. The outer
+container runtime, its administrator and the host kernel are trusted components;
+worker isolation does not protect against their compromise. It requires actual
+cgroup delegation and local rootless Podman/crun. An outer container health check
+does not establish those capabilities or qualify its deployment.
+
+The Linux foundation producer retains the static Tool Host binary, the exact
+broker OCI archive, JVM archive and a managed runtime candidate using that same
+binary. Runtime image metadata stays `not-qualified` until actual container and
+destination acceptance is executed. The package producer builds all seven Demo 3
+archives with the current product version and one mandatory JVM image pin; it
+does not support native packaging. The rootless JVM gate stages their verified
+JAR bytes and executes one read-only sample per package, including
+`examples.loans/evaluate`. The gate requires actual sample execution witnesses
+and retains the input inventory. This is worker-level SDK evidence, not
+Gateway/MCP operation finalization or release availability.
+
 Prepare the administrator-approved Python image as the service user, with its
 configured `HOME` and `XDG_RUNTIME_DIR`. Resolve and review an immutable reference
 such as `docker.io/library/python@sha256:<manifest digest>`, then explicitly pull

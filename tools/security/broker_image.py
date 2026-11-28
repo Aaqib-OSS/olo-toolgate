@@ -67,8 +67,21 @@ def main():
     if before != source_digest():
         raise RuntimeError("source changed during broker image build; no qualification artifact emitted")
     args.output.mkdir(parents=True, exist_ok=True)
+    retained = args.output / 'olo-toolgate-tool-host'
+    shutil.copyfile(binary, retained)
+    retained.chmod(0o755)
+    archive = args.output / 'broker.oci.tar'
+    subprocess.run(engine + ['save', '--format=oci-archive', '--output', str(archive.resolve()), tag],
+                   env=engine_env, check=True)
+    # A registry promotion must reuse these exact platform-manifest bytes.
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from tools.ci.starter_jvm_image import image_digest
+    if image_digest(archive) != image['Digest']:
+        raise RuntimeError('broker OCI export changed the prepared manifest')
     report = {"revision": subprocess.check_output(GIT + ["rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "sourceSha256": before, "binarySha256": binary_digest, "image": reference,
+              "archive": archive.name, "archiveSha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
               "scope": "current-source image preparation; not runtime containment acceptance"}
     (args.output / "image.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     (args.output / "image-ref.txt").write_text(reference + "\n", encoding="utf-8")

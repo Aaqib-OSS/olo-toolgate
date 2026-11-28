@@ -50,6 +50,14 @@ remains `not-qualified`: this path runs no containment acceptance and does not
 publish a managed runtime or worker/broker registry images. Downloadable
 candidate bytes do not establish runnable starter qualification.
 
+The Linux foundation gate also retains the current-source static Tool Host
+binary and broker OCI archive under `rootless-containment-evidence`, and builds
+a managed runtime OCI candidate from that same binary. It executes the actual
+seven pinned Demo 3 SDK artifacts in the JVM worker. These retained candidates
+are publication inputs, not a published coherent runtime snapshot. Managed
+runtime container qualification, registry promotion, release compatibility
+metadata and published-artifact Gateway/MCP acceptance remain mandatory.
+
 Development and production releases also publish `.olotool` archives separately:
 all Java tool/mock example projects, all configured `core-mcp` packages, and
 every exact archive embedded in a released bot. Immutable test/conformance
