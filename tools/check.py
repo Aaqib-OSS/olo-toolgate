@@ -14,6 +14,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +27,9 @@ CI_PARTS = ('python', 'ui', 'browser', 'java', 'rust', 'examples')
 def command(args):
     exe, *rest = args
     if exe == 'gradle':
-        return [str(ROOT/('gradlew.bat' if os.name == 'nt' else 'gradlew')), '--no-daemon', *rest]
+        return [sys.executable,str(ROOT/'tools/ci/gradle_build.py'),
+                '--log-directory',str(ROOT/'build/ci/gradle'/uuid.uuid4().hex),'--',
+                str(ROOT/('gradlew.bat' if os.name == 'nt' else 'gradlew')), '--no-daemon', *rest]
     if exe == 'npm' and os.name == 'nt': exe = 'npm.cmd'
     if DOCKER and exe in ('cargo','php','helm'):
         images = {'cargo':'rust:1.94-bookworm','php':'php:8.2-cli','helm':'alpine/helm:3.17.3'}

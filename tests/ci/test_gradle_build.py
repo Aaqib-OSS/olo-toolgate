@@ -9,6 +9,53 @@ from tools.ci import gradle_build as runner
 
 
 class GradleBuildTests(unittest.TestCase):
+    def plugin_missing(self,version='3.40.1'):
+        return (f"Plugin [id: 'io.quarkus', version: '{version}'] was not found in any of the following sources:\n"
+                f"- Plugin Repositories (could not resolve plugin artifact 'io.quarkus:io.quarkus.gradle.plugin:{version}')\n"
+                'Searched in the following repositories:\nMavenRepo\nGradle Central Plugin Repository\n')
+
+    def test_published_plugin_marker_gets_bounded_metadata_recovery(self):
+        text=self.plugin_missing()
+        expected=('io.quarkus','io.quarkus.gradle.plugin','3.40.1')
+        checked=[]
+        self.assertIsNotNone(runner.retry_reason(text,published=lambda value:checked.append(value) or value==expected))
+        self.assertEqual([expected],checked)
+        self.assertIsNone(runner.retry_reason(text,published=lambda _:False))
+        for suffix in ('\n> Task :control-plane:test FAILED','\nerror: compilation failed','\nThere were failing tests'):
+            self.assertIsNone(runner.retry_reason(text+suffix,published=lambda _:self.fail('must not probe after failure')))
+        self.assertIsNone(runner.retry_reason(text.replace('io.quarkus.gradle.plugin','unrelated.gradle.plugin'),published=lambda _:True))
+        self.assertIsNone(runner.retry_reason(text.replace('MavenRepo','OtherRepo'),published=lambda _:True))
+
+    def test_plugin_markers_are_verified_at_the_configured_official_plugin_portal(self):
+        from io import BytesIO
+        coordinate=('io.quarkus','io.quarkus.gradle.plugin','3.40.1')
+        raw=b'<project><groupId>io.quarkus</groupId><artifactId>io.quarkus.gradle.plugin</artifactId><version>3.40.1</version></project>'
+        response=BytesIO(raw);response.status=200
+        with patch.object(runner.urllib.request,'build_opener') as opener:
+            opener.return_value.open.return_value=response
+            self.assertTrue(runner.published_dependency(coordinate))
+            self.assertEqual(runner.PLUGINS+'io/quarkus/io.quarkus.gradle.plugin/3.40.1/io.quarkus.gradle.plugin-3.40.1.pom',
+                             opener.return_value.open.call_args.args[0])
+
+    def test_plugin_recovery_refreshes_metadata_and_preserves_attempt_logs(self):
+        calls=[]
+        def execute(command,**options):
+            calls.append(list(command))
+            options['stdout'].write((self.plugin_missing() if len(calls)==1 else 'BUILD SUCCESSFUL').encode())
+            return subprocess.CompletedProcess(command,1 if len(calls)==1 else 0)
+        with tempfile.TemporaryDirectory() as temporary,patch.object(runner.subprocess,'run',side_effect=execute):
+            output=Path(temporary)
+            runner.build(['gradlew','javaCheck'],output,sleep=lambda _:None,published=lambda _:True)
+            self.assertIn('--refresh-dependencies',calls[1])
+            self.assertEqual(2,len(list(output.glob('gradle-*.log'))))
+
+    def test_foundation_java_uses_the_same_guard_and_a_fresh_log_directory_per_command(self):
+        from tools import check
+        first=check.command(['gradle','-PprebuiltAdminUi=true','projects','javaCheck','build'])
+        second=check.command(['gradle',':contracts-java:publishToMavenLocal'])
+        self.assertEqual(str(runner.ROOT/'tools/ci/gradle_build.py'),first[1])
+        self.assertNotEqual(first[first.index('--log-directory')+1],second[second.index('--log-directory')+1])
+        self.assertEqual(['--no-daemon','-PprebuiltAdminUi=true','projects','javaCheck','build'],first[first.index('--')+2:])
     def test_throttled_metadata_verification_reports_http_status_without_granting_retry(self):
         from io import StringIO
         coordinate=('com.fasterxml.jackson.core','jackson-databind','2.21.7')

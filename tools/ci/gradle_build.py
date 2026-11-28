@@ -1,5 +1,5 @@
 # Copyright 2026 OLO Labs; SPDX-License-Identifier: Apache-2.0
-"""Bounded Maven Central resolution recovery; never retry compiler or test failures."""
+"""Bounded repository metadata recovery; never retry compiler or test failures."""
 import argparse
 from pathlib import Path
 import re
@@ -15,11 +15,13 @@ ROOT=Path(__file__).resolve().parents[2]
 
 COORDINATE = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_.-]{0,127}):([A-Za-z0-9_][A-Za-z0-9_.-]{0,127}):([A-Za-z0-9_][A-Za-z0-9_.+-]{0,127})')
 CENTRAL = 'https://repo.maven.apache.org/maven2/'
+PLUGINS = 'https://plugins.gradle.org/m2/'
 
 
 def pom_url(coordinate):
     group,artifact,version=coordinate
-    return CENTRAL+f'{group.replace(".","/")}/{artifact}/{version}/{artifact}-{version}.pom'
+    repository=PLUGINS if artifact==group+'.gradle.plugin' else CENTRAL
+    return repository+f'{group.replace(".","/")}/{artifact}/{version}/{artifact}-{version}.pom'
 
 
 def published_dependency(coordinate):
@@ -44,13 +46,21 @@ def published_dependency(coordinate):
 
 
 def retry_reason(text,published=published_dependency):
-    if not re.search(r'Could not resolve all (?:files|artifacts) for configuration',text):return None
     # These tasks resolve their Java classpath before running the compiler or
     # SDK examples. A failed test task or another failed action is never retried.
     allowed={'compileJava','compileTestJava','toolgateCheck','toolgatePackage','toolgateResolveDependencies'}
     if any(task.rsplit(':',1)[-1] not in allowed
            for task in re.findall(r'(?m)^\s*> Task (\S+) FAILED\b',text)):return None
     if 'There were failing tests' in text or re.search(r'(?mi)^\s*(?:Compilation failed|.*\berror:)',text):return None
+    plugins=re.findall(r"Plugin \[id: '([^']+)', version: '([^']+)'\] was not found",text)
+    if plugins:
+        markers=re.findall(r"could not resolve plugin artifact '([^']+)'",text)
+        expected={(name,name+'.gradle.plugin',version) for name,version in plugins}
+        actual={match.groups() for marker in markers if (match:=COORDINATE.fullmatch(marker))}
+        if ('MavenRepo' not in text or not 0<len(expected)<=16 or len(actual)!=len(markers)
+                or actual!=expected or not all(published(item) for item in sorted(actual))):return None
+        return 'Missing Maven metadata is independently published (Gradle plugin marker)'
+    if not re.search(r'Could not resolve all (?:files|artifacts) for configuration',text):return None
     missing=set()
     for line in text.splitlines():
         if 'Could not find ' not in line:continue
