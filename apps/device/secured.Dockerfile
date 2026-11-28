@@ -9,5 +9,5 @@ RUN dpkg --compare-versions "$(dpkg-query -W -f='${Version}' apt)" ge 2.8.4ubunt
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libapt-pkg6.0t64)" ge 2.8.4ubuntu0.1 && \
     apt-get -o Acquire::Retries=0 update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nftables util-linux && \
     rm -rf /var/lib/apt/lists/*
-COPY apps/device/secured_network.py apps/device/secured_runtime.py apps/device/device_execution.py /opt/toolgate/
+COPY apps/device/secured_network.py apps/device/secured_runtime.py /opt/toolgate/
 ENTRYPOINT ["python", "-u", "/opt/toolgate/secured_network.py"]

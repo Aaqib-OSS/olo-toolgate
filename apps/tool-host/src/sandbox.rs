@@ -4,13 +4,13 @@
 use crate::{broker::Invocation, runner::Ran};
 use olo_toolgate_contracts::v2::ToolInput;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
     },
     time::Duration,
 };
@@ -138,13 +138,8 @@ struct Record {
         skip_serializing_if = "Option::is_none"
     )]
     invocation_id: Option<String>,
-    // Absent only for recovery of journals written before paired brokers.
-    #[serde(
-        default,
-        rename = "brokerName",
-        skip_serializing_if = "Option::is_none"
-    )]
-    broker_name: Option<String>,
+    #[serde(rename = "brokerName")]
+    broker_name: String,
 }
 pub struct Sandbox {
     config: Config,
@@ -296,10 +291,7 @@ impl Sandbox {
         // Always attempt both removals; retain the durable pair until both
         // absences are proven. An engine error never releases the identity slot.
         let worker = self.remove_container(&record.name).await;
-        let broker = match &record.broker_name {
-            Some(name) => self.remove_container(name).await,
-            None => Ok(()),
-        };
+        let broker = self.remove_container(&record.broker_name).await;
         worker?;
         broker?;
         if self.poisoned.load(Ordering::SeqCst) {
@@ -351,11 +343,38 @@ impl Sandbox {
         }
         validate_service_properties(&output.stdout, &self.config.cgroup_parent)
     }
+    fn recovery_records(&self) -> Result<Vec<Record>, String> {
+        let mut records = Vec::new();
+        for entry in std::fs::read_dir(&self.directory).map_err(|e| e.to_string())? {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            if path.file_name().and_then(|p| p.to_str()) == Some("seccomp.json") {
+                continue;
+            }
+            let record: Record =
+                serde_json::from_slice(&std::fs::read(&path).map_err(|e| e.to_string())?)
+                    .map_err(|_| "corrupt sandbox journal")?;
+            if record.broker_name != format!("{}-broker", record.name)
+                || record.slot >= self.capacity
+                || !record.name.starts_with(&self.prefix)
+                || record.name.len() != self.prefix.len() + 32
+                || !record.name[self.prefix.len()..]
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit())
+                || path.file_name().and_then(|p| p.to_str())
+                    != Some(&format!("{}.json", record.name))
+            {
+                return Err("foreign or corrupt sandbox journal".into());
+            }
+            records.push(record);
+        }
+        Ok(records)
+    }
     pub async fn qualify(self: &Arc<Self>) -> Result<(), String> {
         self.ready.store(false, Ordering::SeqCst);
         if self.poisoned.load(Ordering::SeqCst) {
             return Err("sandbox pool requires restart recovery".into());
         }
+        let records = self.recovery_records()?;
         self.qualify_service().await?;
         let own = std::fs::read_to_string("/proc/self/cgroup")
             .map_err(|_| "service cgroup unavailable")?;
@@ -413,29 +432,7 @@ impl Sandbox {
                 return Err("insufficient subordinate identities for sandbox capacity".into());
             }
         }
-        for entry in std::fs::read_dir(&self.directory).map_err(|e| e.to_string())? {
-            let path = entry.map_err(|e| e.to_string())?.path();
-            if path.file_name().and_then(|p| p.to_str()) == Some("seccomp.json") {
-                continue;
-            }
-            let record: Record =
-                serde_json::from_slice(&std::fs::read(&path).map_err(|e| e.to_string())?)
-                    .map_err(|_| "corrupt sandbox journal")?;
-            if record
-                .broker_name
-                .as_ref()
-                .is_some_and(|n| n != &format!("{}-broker", record.name))
-                || record.slot >= self.capacity
-                || !record.name.starts_with(&self.prefix)
-                || record.name.len() != self.prefix.len() + 32
-                || !record.name[self.prefix.len()..]
-                    .bytes()
-                    .all(|b| b.is_ascii_hexdigit())
-                || path.file_name().and_then(|p| p.to_str())
-                    != Some(&format!("{}.json", record.name))
-            {
-                return Err("foreign or corrupt sandbox journal".into());
-            }
+        for record in records {
             self.cleanup(&record).await?;
         }
         for runtime in ["python", "jvm"] {
@@ -481,7 +478,7 @@ impl Sandbox {
                 name: name.clone(),
                 slot: 0,
                 invocation_id: None,
-                broker_name: Some(broker_name.clone()),
+                broker_name: broker_name.clone(),
             };
             self.journal(&record)?;
             let mut probes = Vec::new();
@@ -733,7 +730,7 @@ impl Sandbox {
                 name: name.clone(),
                 slot,
                 invocation_id: Some(id.clone()),
-                broker_name: Some(broker_name.clone()),
+                broker_name: broker_name.clone(),
             };
             if pool.journal(&record).is_ok() {
                 // Neither executable receives authority until the entire pair
@@ -1109,6 +1106,21 @@ fn validate_probe(v: &Value, c: &Config) -> Result<(), String> {
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
+    #[test]
+    fn paired_journals_require_both_current_container_identities() {
+        for raw in [
+            r#"{"name":"worker","slot":0}"#,
+            r#"{"name":"worker","slot":0,"brokerName":null}"#,
+            r#"{"name":"worker","slot":0,"brokerName":"worker-broker","obsolete":true}"#,
+        ] {
+            assert!(serde_json::from_str::<Record>(raw).is_err());
+        }
+        let current: Record =
+            serde_json::from_str(r#"{"name":"worker","slot":0,"brokerName":"worker-broker"}"#)
+                .unwrap();
+        assert_eq!(current.broker_name, "worker-broker");
+        assert!(serde_json::from_str::<Record>(&serde_json::to_string(&current).unwrap()).is_ok());
+    }
     #[tokio::test]
     async fn deadline_expiry_does_not_poll_the_worker() {
         let result = supervise_until_deadline(crate::now_ms(), async {
@@ -1180,6 +1192,30 @@ mod tests {
             scratch_bytes: 8 * 1024 * 1024,
         }
     }
+    #[tokio::test]
+    async fn unsupported_journals_refuse_before_service_checks_or_any_cleanup() {
+        let root =
+            std::env::temp_dir().join(format!("tg-current-journal-{}", crate::random_hex(16)));
+        let pool = Sandbox::open(config(), &root, "fresh-journals", 1).unwrap();
+        let name = format!("{}{}", pool.prefix, crate::random_hex(16));
+        let current = Record {
+            broker_name: format!("{name}-broker"),
+            name: name.clone(),
+            slot: 0,
+            invocation_id: None,
+        };
+        pool.journal(&current).unwrap();
+        let path = pool.directory.join(format!("{name}.json"));
+        let original = std::fs::read(&path).unwrap();
+        let unsupported = pool.directory.join("unsupported.json");
+        let old = br#"{"name":"old-worker","slot":0}"#;
+        std::fs::write(&unsupported, old).unwrap();
+        assert_eq!(pool.qualify().await.unwrap_err(), "corrupt sandbox journal");
+        assert_eq!(std::fs::read(path).unwrap(), original);
+        assert_eq!(std::fs::read(unsupported).unwrap(), old);
+        assert!(!pool.available());
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn weak_foreign_missing_or_ambiguous_service_properties_refuse_readiness() {
         let valid = "ControlGroup=/system.slice/toolgate.service\\nDelegate=yes\\nKillMode=control-group\\nKillSignal=9\\nSendSIGKILL=yes\\n".replace("\\n","\n");
@@ -1198,11 +1234,10 @@ mod tests {
             valid.replace("KillSignal=9\n", ""),
             format!("{valid}KillSignal=9\n"),
         ] {
-            assert!(validate_service_properties(
-                altered.as_bytes(),
-                "/system.slice/toolgate.service"
-            )
-            .is_err());
+            assert!(
+                validate_service_properties(altered.as_bytes(), "/system.slice/toolgate.service")
+                    .is_err()
+            );
         }
     }
     #[test]
@@ -1288,29 +1323,38 @@ mod tests {
         assert!(broker.iter().any(|v| v == "--uidmap=0:2049:1024"));
         assert!(other_broker.iter().any(|v| v == "--uidmap=0:3073:1024"));
         assert!(broker.iter().any(|v| v == "--network=none"));
-        assert!(broker
-            .iter()
-            .any(|v| v == "--entrypoint=/usr/local/bin/olo-toolgate-invocation-broker"));
+        assert!(
+            broker
+                .iter()
+                .any(|v| v == "--entrypoint=/usr/local/bin/olo-toolgate-invocation-broker")
+        );
         assert_eq!(broker.last().unwrap(), "--invocation-broker");
-        assert!(!broker
-            .iter()
-            .any(|v| v.starts_with("--volume") || v.starts_with("--mount")));
+        assert!(
+            !broker
+                .iter()
+                .any(|v| v.starts_with("--volume") || v.starts_with("--mount"))
+        );
 
-        assert!(!first
-            .iter()
-            .any(|v| v.starts_with("--volume") || v.starts_with("--mount") || v == "--privileged"));
+        assert!(
+            !first.iter().any(|v| v.starts_with("--volume")
+                || v.starts_with("--mount")
+                || v == "--privileged")
+        );
         let policy: Value = serde_json::from_str(SECCOMP).unwrap();
         assert_eq!(policy["defaultAction"], "SCMP_ACT_ERRNO");
-        assert!(!policy["syscalls"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|v| v["action"] == "SCMP_ACT_ALLOW")
-            .flat_map(|v| v["names"].as_array().unwrap())
-            .any(|v| [
-                "socket", "connect", "fork", "vfork", "mount", "unshare", "setns", "ptrace", "bpf"
-            ]
-            .contains(&v.as_str().unwrap())));
+        assert!(
+            !policy["syscalls"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|v| v["action"] == "SCMP_ACT_ALLOW")
+                .flat_map(|v| v["names"].as_array().unwrap())
+                .any(|v| [
+                    "socket", "connect", "fork", "vfork", "mount", "unshare", "setns", "ptrace",
+                    "bpf"
+                ]
+                .contains(&v.as_str().unwrap()))
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
@@ -1355,7 +1399,7 @@ mod tests {
             name: "probe-order-worker".into(),
             slot: 0,
             invocation_id: None,
-            broker_name: Some("probe-order-broker".into()),
+            broker_name: "probe-order-broker".into(),
         };
         pool.journal(&record).unwrap();
         assert!(probe.try_wait().unwrap().is_none());
@@ -1462,7 +1506,7 @@ mod tests {
                 name: name.clone(),
                 slot: 0,
                 invocation_id: Some("recovery-test".into()),
-                broker_name: Some(format!("{name}-broker")),
+                broker_name: format!("{name}-broker"),
             })
             .unwrap();
         let mut args = first.create_args(&name, 0, 128 * 1024 * 1024, 60_000);

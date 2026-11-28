@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 
 import device_entrypoint as device
+import device_execution
 
 CONFIG = Path('/etc/olo-toolgate/client.json')
 SOURCE = '/opt/toolgate/client'
@@ -141,6 +142,7 @@ def select_gateway(urls, opener, saved=None, consoles=None):
 
 
 def main():
+    mounted = device_execution.load(os.environ)
     signal.signal(signal.SIGTERM, lambda *_: device.STOP.set())
     signal.signal(signal.SIGINT, lambda *_: device.STOP.set())
     urls = gateway_urls(os.environ.get('TOOLGATE_GATEWAY_URLS', ''))
@@ -168,7 +170,7 @@ def main():
             TOOLGATE_DEVICE_HTTP_PORT=str(console.port), TOOLGATE_DEVICE_TLS_PORT=str(advertised.port),
             TOOLGATE_DEVICE_SERVER_URL=origin, TOOLGATE_DEVICE_WAIT_TIMEOUT='0')
         SELECTED.write_text(json.dumps(dict(sourceUrl=server)))
-        device.main()
+        device.main(configure=lambda path: device_execution.configure(path, mounted))
         return
     if saved is None:
         print('Available gateway: '+server+'; installing the published client.', flush=True)
@@ -187,6 +189,7 @@ def main():
         # The config/state volumes hold the key; the executable always comes from this image.
         shutil.copyfile(SOURCE, device.CLIENT)
         os.chmod(device.CLIENT, 0o700)
+    device_execution.configure(CONFIG, mounted)
     device.supervise()
 
 

@@ -124,8 +124,8 @@ The unified main workflow delegates production UI/browser checks to foundation.
 A standalone preflight replay includes its browser check using the reviewed
 `shared_checks=false` default. Main reuses foundation UI/test evidence for its
 image stage. Foundation runs one job per gate group: `foundation.python`,
-`foundation.ui`, `foundation.rust` and `foundation.scans`
-replay locally. `foundation.examples`, `foundation.browser`, `foundation.java`, `foundation.core-mcp` and
+`foundation.ui` and `foundation.scans`
+replay locally. `foundation.rust`, `foundation.examples`, `foundation.browser`, `foundation.java`, `foundation.core-mcp` and
 the `foundation.check` release gate consume the UI build or other stage artifacts
 from the same run, so they are reported as `staged` and unverified locally.
 `foundation.starter-jvm` prepares the shared OCI package input and is classified

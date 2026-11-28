@@ -110,6 +110,7 @@ jobs:
         retention-days: 1
         if-no-files-found: error
   rust:
+    needs: starter-jvm
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
@@ -152,6 +153,10 @@ jobs:
     - name: Rust format, tests and clippy
       run: |
         python tools/check.py --ci-common --ci-part rust
+    - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: foundation-stage-starter-jvm
+        path: build/ci/starter-jvm
     - name: Rootless OCI worker containment
       env:
         SANDBOX_IMAGE: docker.io/library/python@sha256:aa943ce411423c7582288f18707ff66eddcbaeb510502d747a72aeb34f30d159
@@ -163,10 +168,11 @@ jobs:
         test ! -e "$HOME/.config/containers/storage.conf"
         printf '[storage]\ndriver = "overlay"\n[storage.options.overlay]\nmount_program = "/usr/bin/fuse-overlayfs"\n' > "$HOME/.config/containers/storage.conf"
         podman pull "$SANDBOX_IMAGE"
+        python tools/ci/starter_jvm_image.py import
         rustup target add x86_64-unknown-linux-musl
         python tools/security/broker_image.py
-        cargo test -p olo-toolgate-tool-host --lib --test sandbox --locked --no-run
-        sudo --preserve-env=PATH,RUSTUP_HOME,CARGO_HOME python tools/security/sandbox.py --service-user "$USER" --cargo "$(command -v cargo)" --image "$SANDBOX_IMAGE" --broker-image "$(cat build/security/broker-image/image-ref.txt)" --broker-image-evidence build/security/broker-image/image.json
+        cargo test -p olo-toolgate-tool-host --lib --test sandbox --test jvm_sandbox --locked --no-run
+        sudo --preserve-env=PATH,RUSTUP_HOME,CARGO_HOME python tools/security/sandbox.py --service-user "$USER" --cargo "$(command -v cargo)" --image "$SANDBOX_IMAGE" --jvm-image "$(cat build/ci/starter-jvm/image-ref.txt)" --broker-image "$(cat build/security/broker-image/image-ref.txt)" --broker-image-evidence build/security/broker-image/image.json
     - name: Qualified interface and egress conformance
       run: python tools/security/containment.py
     - name: Managed deployment crash and restart qualification

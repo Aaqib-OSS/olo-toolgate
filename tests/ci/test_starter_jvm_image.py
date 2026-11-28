@@ -6,6 +6,7 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
 from tools.ci import starter_jvm_image as image
@@ -82,6 +83,45 @@ class StarterJvmImageTests(unittest.TestCase):
         self.assertEqual('.', packages['with']['path'])
         self.assertTrue(any(step.get('with', {}).get('name') == 'foundation-stage-starter-jvm'
                             for step in aggregate))
+
+    def test_rootless_import_preserves_the_actual_manifest_and_refuses_remote_or_changed_images(self):
+        report = self.fixture()
+        for remote, imported_digest, accepted in ((False, report['imageDigest'], True),
+                                                  (True, report['imageDigest'], False),
+                                                  (False, 'sha256:' + 'f' * 64, False)):
+            with self.subTest(remote=remote, imported_digest=imported_digest):
+                calls = []
+                def execute(arguments, **kwargs):
+                    calls.append(arguments)
+                    command = arguments[4:]
+                    if command[0] == 'info':
+                        return json.dumps({'host': {'security': {'rootless': True}, 'serviceIsRemote': remote}})
+                    if command[0] == 'pull':return 'sha256:' + 'c' * 64
+                    if command[0] == 'tag':return ''
+                    if '--format={{.Digest}}' in command:return imported_digest
+                    return '[]'
+                reference_file = self.directory/'image-ref.txt'
+                reference_file.unlink(missing_ok=True)
+                with patch.object(image.os, 'geteuid', return_value=1000, create=True), \
+                        patch.object(image.os, 'getuid', return_value=1000, create=True), \
+                        patch.object(image.subprocess, 'check_output', side_effect=execute), \
+                        patch.object(image, 'revision', return_value=report['revision']):
+                    if accepted:
+                        result = image.import_rootless(self.directory, str(self.directory/'podman'))
+                        self.assertEqual('localhost/olo-toolgate-jvm-worker@' + report['imageDigest'], result)
+                        self.assertEqual(result, reference_file.read_text().strip())
+                    else:
+                        with self.assertRaises(ValueError):image.import_rootless(self.directory, str(self.directory/'podman'))
+                        self.assertFalse(reference_file.exists())
+                    if remote:self.assertFalse(any('pull' in call for call in calls))
+
+    def test_linux_containment_requires_the_shared_jvm_artifact_and_live_java_gate(self):
+        job = yaml.safe_load((image.ROOT/'.github/workflows/foundation.yml').read_text())['jobs']['rust']
+        self.assertEqual('starter-jvm', job['needs'])
+        script = '\n'.join(step.get('run', '') for step in job['steps'])
+        self.assertIn('starter_jvm_image.py import', script)
+        self.assertIn('--test jvm_sandbox', script)
+        self.assertIn('--jvm-image "$(cat build/ci/starter-jvm/image-ref.txt)"', script)
 
 
 if __name__ == '__main__':unittest.main()

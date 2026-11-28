@@ -41,7 +41,7 @@ POLICY = {
     'preflight.metadata': 'replay',
     'foundation.python': 'replay',
     'foundation.ui': 'replay',
-    'foundation.rust': 'replay',
+    'foundation.rust': 'staged',
     'foundation.starter-jvm': 'artifacts',
     'foundation.examples': 'staged',
     'foundation.trigger-package-sdk': 'staged',
