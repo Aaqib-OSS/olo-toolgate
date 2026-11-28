@@ -25,7 +25,7 @@ gh workflow run manual-development-release.yml --ref main -f source_branch=main
 
 gh workflow run manual-development-release.yml --ref feature/my-change -f source_branch=feature/my-change
 
-gh workflow run manual-development-release.yml --ref main -f source_branch=release/1.0.0-beta.42
+gh workflow run manual-development-release.yml --ref main -f source_branch=release/2.x
 ```
 
 The workflow builds and publishes without CI admission, lint, tests, smoke tests,
@@ -41,11 +41,14 @@ inherit this build-only setting; no repository variable or secret is required.
 
 Every generated first-party binary/package uses one SemVer. Its base comes from the
 selected commit's `version.json` and its build number is the workflow run number.
-Builds from `main` or `release/*` are `<base>-dev.<run>`, for example `1.0.0-dev.42`.
+Main's current base is `3.0.0`. Each release branch retains its own configured
+base. Builds from `main` or `release/*` are `<base>-dev.<run>`, for example
+`3.0.0-dev.42` from main.
 Builds from any other branch are tagged `dev-branch-<branch>`, where the branch name
 is lowercased with other characters replaced by `-` (up to 40 characters):
-`feature/my-change` run 42 is `1.0.0-dev-branch-feature-my-change.42`. CI builds
-follow the same rule; pull request builds use their source branch.
+`feature/my-change` run 42 with main's base is
+`3.0.0-dev-branch-feature-my-change.42`. CI builds follow the same rule; pull
+request builds use their source branch.
 Native clients, CLI/browser host, containers, UI, contracts, Java, Rust, PHP,
 TypeScript and Helm all receive that same version before compilation. Numeric-only
 OS/extension fields are derived from the base version and workflow run number;
