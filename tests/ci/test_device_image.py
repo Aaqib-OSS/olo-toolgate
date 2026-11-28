@@ -13,9 +13,12 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('device_entrypoint', ROOT/'debug/profiled/device-entrypoint.py')
 device = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(device)
+execution_spec = importlib.util.spec_from_file_location('device_execution', ROOT/'apps/device/device_execution.py')
+execution = importlib.util.module_from_spec(execution_spec)
+execution_spec.loader.exec_module(execution)
 spec = importlib.util.spec_from_file_location('container_device', ROOT/'apps/device/entrypoint.py')
 module = importlib.util.module_from_spec(spec)
-with patch.dict(sys.modules, {'device_entrypoint': device}):
+with patch.dict(sys.modules, {'device_entrypoint': device, 'device_execution': execution}):
     spec.loader.exec_module(module)
 
 
@@ -23,6 +26,35 @@ class DeviceImageTests(unittest.TestCase):
     def setUp(self):
         device.STOP.clear()
         self.addCleanup(device.STOP.clear)
+
+    def test_regular_device_applies_mounted_package_configuration_before_both_startup_paths(self):
+        mounted = {'execution': {'stateDirectory': '/var/lib/olo-toolgate/runtimes'},
+                   'deployment': {'releaseKeys': [], 'organizationKeys': []}}
+        for local in (False, True):
+            with self.subTest(local_console=local), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder);config = root/'client.json';source = root/'source';client = root/'client'
+                source.write_text('published executable')
+                original = {'serverUrl': 'https://gateway.example:8443', 'identity': {'deviceId': 'preserved'}}
+                config.write_text(json.dumps(original))
+                def assert_configured(*args, **kwargs):
+                    if local:kwargs['configure'](config)
+                    value = json.loads(config.read_text())
+                    self.assertEqual(original['identity'], value['identity'])
+                    self.assertEqual(original['serverUrl'], value['serverUrl'])
+                    self.assertEqual(mounted['execution'], value['execution'])
+                    self.assertEqual(mounted['deployment'], value['deployment'])
+                with patch.dict(module.os.environ, {'TOOLGATE_GATEWAY_URLS': original['serverUrl']}), \
+                        patch.object(module, 'CONFIG', config),patch.object(module, 'SOURCE', str(source)), \
+                        patch.object(module, 'SELECTED', root/'selected.json'), \
+                        patch.object(device, 'STATUS', root/'run/status.json'),patch.object(device, 'CLIENT', str(client)), \
+                        patch.object(module, 'select_gateway', return_value=original['serverUrl']), \
+                        patch.object(module, 'console_urls', return_value={original['serverUrl']: 'http://gateway.example:8080' if local else ''}), \
+                        patch.object(execution, 'load', return_value=mounted), \
+                        patch.object(device, 'main', side_effect=assert_configured) as delegated, \
+                        patch.object(device, 'supervise', side_effect=assert_configured) as supervise:
+                    module.main()
+                    self.assertEqual(1 if local else 0, delegated.call_count)
+                    self.assertEqual(0 if local else 1, supervise.call_count)
 
     def test_busy_health_during_package_activation_marks_unhealthy_without_killing_service(self):
         service=Mock();service.poll.return_value=None

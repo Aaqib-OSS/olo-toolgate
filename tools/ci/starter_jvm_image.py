@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -80,6 +81,35 @@ def verify(directory):
     return report['imageDigest']
 
 
+def import_rootless(directory, podman):
+    """Import the verified bytes into the local service user's rootless store."""
+    selected = verify(directory)
+    if not Path(podman).is_absolute() or os.geteuid() == 0:
+        raise ValueError('An absolute Podman executable and unprivileged service user are required')
+    environment = {key: os.environ[key] for key in ('HOME', 'PATH', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS')
+                   if key in os.environ}
+    environment.setdefault('XDG_RUNTIME_DIR', '/run/user/' + str(os.getuid()))
+    engine = [podman, '--remote=false', '--runtime=crun', '--cgroup-manager=cgroupfs']
+
+    def execute(*arguments):
+        return subprocess.check_output(engine + list(arguments), env=environment, text=True).strip()
+
+    host = json.loads(execute('info', '--format=json'))['host']
+    if host['security']['rootless'] is not True or host['serviceIsRemote'] is not False:
+        raise ValueError('A local rootless engine is required')
+    imported = execute('pull', 'oci-archive:' + str((directory / ARCHIVE).resolve())).splitlines()[-1]
+    if not re.fullmatch(r'(sha256:)?[a-f0-9]{64}', imported):
+        raise ValueError('Imported image identity is unavailable')
+    tag = 'localhost/olo-toolgate-jvm-worker:source-' + selected[7:31]
+    execute('tag', imported, tag)
+    if execute('image', 'inspect', '--format={{.Digest}}', tag) != selected:
+        raise ValueError('Rootless import changed the OCI manifest')
+    reference = 'localhost/olo-toolgate-jvm-worker@' + selected
+    execute('image', 'inspect', reference)
+    (directory / 'image-ref.txt').write_text(reference + '\n', encoding='utf-8')
+    return reference
+
+
 def build(directory):
     directory.mkdir(parents=True, exist_ok=True)
     before = source_identity()
@@ -103,11 +133,15 @@ def build(directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=['build', 'verify'])
+    parser.add_argument('operation', choices=['build', 'verify', 'import'])
     parser.add_argument('--directory', type=Path, default=ROOT / 'build/ci/starter-jvm')
     parser.add_argument('--github-env', type=Path)
+    parser.add_argument('--podman', default='/usr/bin/podman')
     args = parser.parse_args()
-    selected = build(args.directory) if args.operation == 'build' else verify(args.directory)
+    if args.operation == 'import' and args.github_env:
+        parser.error('import writes image-ref.txt; package builds require the manifest digest alone')
+    selected = (build(args.directory) if args.operation == 'build' else import_rootless(args.directory, args.podman)
+                if args.operation == 'import' else verify(args.directory))
     if args.github_env:
         with args.github_env.open('a', encoding='utf-8') as stream:
             stream.write('TOOLGATE_JVM_IMAGE_DIGEST=' + selected + '\n')

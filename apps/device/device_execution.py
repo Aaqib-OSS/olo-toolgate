@@ -9,11 +9,22 @@ in ``TOOLGATE_DEVICE_EXECUTION_FILE``; nothing is fetched over the network, and 
 are never taken from it. Without the variable the device keeps whatever its configuration already has.
 """
 import json
+import os
 from pathlib import Path
+import uuid
 
 VARIABLE = 'TOOLGATE_DEVICE_EXECUTION_FILE'
 SECTIONS = ('execution', 'deployment')
 STATE = '/var/lib/olo-toolgate'
+
+
+def object_members(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError('Duplicate device configuration member')
+        value[key] = item
+    return value
 
 
 def load(environ):
@@ -22,9 +33,9 @@ def load(environ):
     if not name:
         return None
     path = Path(name)
-    if not path.is_absolute() or not path.is_file() or path.stat().st_size > 65536:
+    if not path.is_absolute() or path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
         raise ValueError('Mount the device execution file (at most 64 KiB) at an absolute path')
-    value = json.loads(path.read_text(encoding='utf-8'))
+    value = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=object_members)
     if not isinstance(value, dict) or not set(value) <= set(SECTIONS) or 'execution' not in value:
         raise ValueError('The device execution file holds an execution section and optionally a deployment section')
     if not isinstance(value['execution'], dict) or value['execution'].get('stateDirectory') != STATE + '/runtimes':
@@ -41,3 +52,25 @@ def merge(saved, mounted):
     merged = {key: value for key, value in saved.items() if key not in SECTIONS}
     merged.update(mounted)
     return merged, merged != saved
+
+
+def configure(path, mounted):
+    """Apply the current administrator mount before the client starts; never alter identity."""
+    if mounted is None:
+        return
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('A regular installed device configuration is required')
+    saved = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=object_members)
+    merged, changed = merge(saved, mounted)
+    if not changed:
+        return
+    temporary = path.with_name(path.name + '.' + uuid.uuid4().hex + '.next')
+    try:
+        with temporary.open('x', encoding='utf-8') as stream:
+            temporary.chmod(0o600)
+            stream.write(json.dumps(merged) + '\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)

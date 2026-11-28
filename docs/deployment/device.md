@@ -17,6 +17,37 @@ least 2.8.4ubuntu0.1 before installing other packages. The secured-device build
 requires that fixed package floor in its supplied device base. Both final images
 must pass HIGH/CRITICAL vulnerability scans before release.
 
+## Signed tool packages
+
+The current endpoint client receives signed `.olotool` deployments through
+Control. Package signatures, current runtime/descriptor contracts, installed
+runtime images, grants and invocation authority are checked independently.
+Use the current package format and fresh supported stores; obsolete packages
+and stores are rejected rather than converted. A container restart preserves
+current identity and journals and does not replay uncertain tool effects.
+
+For an installation with an approved client-tool engine, mount the current
+execution/release-trust configuration read-only and set
+`TOOLGATE_DEVICE_EXECUTION_FILE` to its absolute container path. The file contains
+only `execution` and optionally `deployment`, using the
+[managed client runtime contract](../client/local-runtimes.md).
+`execution.stateDirectory` must be `/var/lib/olo-toolgate/runtimes`.
+Duplicate JSON members, unknown top-level sections and symbolic-link files are
+refused. The regular device applies the mount before client supervision on
+both direct HTTPS and local-console startup paths. Repeated startup with the
+same configuration leaves the installed file unchanged. The file cannot select
+a Gateway or replace the device identity. Changes require administrator control
+of the deployment; they confer no tool authorization.
+
+The default device Compose profile supplies connectivity and enrollment only.
+Client tools also need the configured engine and runtime images. Keep the
+engine within the installation's reviewed trust boundary; adding a package
+does not establish engine availability or confinement. Server tools that require
+HTTP routes, secrets or workload claims, including the business starter modules,
+use the separately enrolled
+[rootless Tool Host](../operations/rootless-tool-host.md). Their JVM worker and
+broker images, qualification and Control placement remain required under #339.
+
 Run either deployment script from any directory:
 
 ```bat

@@ -215,9 +215,11 @@ invocation future and confirms absence before releasing its identity slot.
 Engine commands have five-second timeouts; failed or unconfirmed teardown fences
 the entire pool. Do not describe that failure as successful worker termination.
 
-`workDir/sandbox-spool` records both container names before either is created. Older
-single-container records are reconciled as legacy worker cleanup; they do not
-supply separated-broker qualification. A restart
+`workDir/sandbox-spool` requires both current worker and broker names before
+either container is created. Single-container, null-broker and unknown-field
+records are unsupported and refuse startup without conversion or deletion. All
+records are validated before service checks or cleanup, so an unsupported record
+preserves the entire recovery set. A restart
 reconciles those names before registration. Corrupt or foreign records refuse
 startup. Preserve the directory alongside the admission spool and result outbox;
 deleting a record is not evidence that a worker or effect was absent. Result
@@ -237,7 +239,9 @@ python tools/security/sandbox.py --service-user <test-user> \
 
 An ordinary user can omit `--service-user` if their user manager delegates all
 required controllers. No runtime or controller absence is skipped by this gate.
-The foundation Rust job executes it on a real delegated service. Its log and JSON
+The foundation Rust job imports the source-verified JVM OCI artifact into its
+local rootless store, verifies that its manifest digest is unchanged, and supplies
+that exact pin to the Java and Python gate on a delegated Linux service. Its log and JSON
 report are under `build/security/sandbox/`, with the image pin, source digest,
 revision and executed test names. Standard Rust tests list the privileged-host
 cases as explicitly ignored; their passing status comes only from this separate
