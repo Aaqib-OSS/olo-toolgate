@@ -142,6 +142,9 @@ def collect(source):
         shutil.copyfile(folder/'image.tar', target/'image.tar')
         for path in folder.glob('*sbom.cdx.json'):
             shutil.copyfile(path, assets/path.name)
+    from tools.release import isolated_images
+    isolated_images.collect(run,os.environ['GITHUB_REPOSITORY'],info['buildRun'],OUTPUT,
+                            evidence/'foundation',info['commit'],version)
     receipt = dict(schemaVersion=1, commit=info['commit'], sourceCommit=info['sourceCommit'],
                    version=version, buildRun=info['buildRun'], controllerCommit=producer['head_sha'],
                    verification='passed', tests='passed', nativePlatforms=6)
@@ -439,8 +442,17 @@ def publish():
     # Work on a separate copy: the retained build bundle is never mutated.
     release = ROOT/'build/publication/assets'
     shutil.copytree(OUTPUT/'assets', release)
-    registries = dict(images=publish_images(info), dockerhub=publish_dockerhub(info), maven=publish_maven(info), npm=publish_npm(info), helm=publish_helm(info))
-    prepare.write_json(release/'registry-publication.json', dict(version=info['version'], commit=info['commit'], **registries))
+    from tools.release import isolated_images
+    isolated=isolated_images.verify(OUTPUT/'isolated',info['commit'],info['version'])
+    runtime_images=isolated_images.publish(OUTPUT/'isolated',info['commit'],info['version'],dockerhub_namespace())
+    registries = dict(images=publish_images(info), dockerhub={**publish_dockerhub(info),**runtime_images}, maven=publish_maven(info), npm=publish_npm(info), helm=publish_helm(info))
+    runtime=dict(version=info['version'],sourceCommit=info['commit'],**isolated_images.compatibility(isolated,runtime_images))
+    prepare.write_json(release/'demo3-runtime.json',runtime)
+    compatibility=json.loads((release/'compatibility.json').read_text())
+    compatibility['isolatedJava']=runtime
+    prepare.write_json(release/'compatibility.json',compatibility)
+    prepare.write_json(release/'registry-publication.json', dict(version=info['version'], commit=info['commit'],
+        publisherCommit=os.environ['GITHUB_SHA'],publisherRef=os.environ['GITHUB_REF'],**registries))
     checksum_assets(release)
 
 

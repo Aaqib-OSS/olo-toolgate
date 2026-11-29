@@ -15,7 +15,7 @@ RUN apt-get update -o APT::Update::Error-Mode=any && apt-get install -y --no-ins
 COPY olo-toolgate-tool-host /usr/local/bin/olo-toolgate-tool-host
 RUN printf '%s  /usr/local/bin/olo-toolgate-tool-host\n' "$TOOL_HOST_SHA256" | sha256sum --check --strict \
     && chmod 0755 /usr/local/bin/olo-toolgate-tool-host
-COPY prepare-images.py runtime-init.py enrollment-status.py block_device.py /usr/local/lib/toolgate/
+COPY prepare-images.py runtime-init.py enrollment-status.py qualification_status.py block_device.py /usr/local/lib/toolgate/
 COPY LICENSE NOTICE.md /usr/share/doc/toolgate-tool-host/
 COPY olo-toolgate-tool-host.service /etc/systemd/system/olo-toolgate-tool-host.service
 RUN mkdir -p /etc/systemd/system/multi-user.target.wants /etc/containers/containers.conf.d \

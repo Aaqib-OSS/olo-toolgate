@@ -273,6 +273,7 @@ class ReleaseNotesTests(unittest.TestCase):
                 patch.object(pipeline, 'verify_run', return_value=dict(head_sha='c'*40)), \
                 patch.object(pipeline, 'run'), patch.object(pipeline, 'verified_files', return_value=names), \
                 patch.object(pipeline, 'verify_packages'), patch.object(pipeline, 'validate_bundle'), \
+                patch('tools.release.isolated_images.collect'), \
                 patch.object(pipeline, 'IMAGES', {}), patch.dict('os.environ', GITHUB_REPOSITORY='olo-labs/olo-toolgate'):
             pipeline.collect(self.root)
         assets = output/'assets'

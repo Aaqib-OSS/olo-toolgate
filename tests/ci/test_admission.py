@@ -145,7 +145,8 @@ class AdmissionTests(unittest.TestCase):
         root=Path(__file__).resolve().parents[2]
         document=yaml.safe_load((root/'.github/workflows/development-release.yml').read_text())
         events=document.get('on',document.get(True,{}))
-        self.assertEqual(set(events),{'workflow_call'})
+        self.assertEqual(set(events),{'workflow_dispatch','workflow_run'})
+        self.assertEqual(events['workflow_run']['branches'],['main'])
         self.assertIn("github.ref == 'refs/heads/main'",document['jobs']['publish']['if'])
         self.assertIn("startsWith(github.ref, 'refs/tags/v')",document['jobs']['publish']['if'])
         pipeline=yaml.safe_load((root/'.github/workflows/ci.yml').read_text())

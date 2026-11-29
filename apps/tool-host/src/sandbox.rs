@@ -37,7 +37,7 @@ fn jvm_options(memory: u64) -> Vec<String> {
     args
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Config {
     pub podman_path: PathBuf,
@@ -146,6 +146,7 @@ pub struct Sandbox {
     directory: PathBuf,
     policy: PathBuf,
     prefix: String,
+    host_binding: String,
     capacity: usize,
     active: Mutex<HashMap<String, Active>>,
     slots: Mutex<Vec<bool>>,
@@ -180,6 +181,7 @@ impl Sandbox {
             directory,
             policy,
             prefix,
+            host_binding: host.into(),
             capacity,
             active: Mutex::new(HashMap::new()),
             slots: Mutex::new(vec![false; capacity]),
@@ -307,7 +309,7 @@ impl Sandbox {
         }
         sync(&self.directory)
     }
-    async fn qualify_service(&self) -> Result<(), String> {
+    async fn qualify_service(&self) -> Result<String, String> {
         let unit = self
             .config
             .cgroup_parent
@@ -341,7 +343,8 @@ impl Sandbox {
         if !output.status.success() || output.stdout.len() > 16384 || output.stderr.len() > 4096 {
             return Err("managed service properties unavailable".into());
         }
-        validate_service_properties(&output.stdout, &self.config.cgroup_parent)
+        validate_service_properties(&output.stdout, &self.config.cgroup_parent)?;
+        String::from_utf8(output.stdout).map_err(|_| "invalid service property encoding".into())
     }
     fn recovery_records(&self) -> Result<Vec<Record>, String> {
         let mut records = Vec::new();
@@ -375,7 +378,7 @@ impl Sandbox {
             return Err("sandbox pool requires restart recovery".into());
         }
         let records = self.recovery_records()?;
-        self.qualify_service().await?;
+        let service_properties = self.qualify_service().await?;
         let own = std::fs::read_to_string("/proc/self/cgroup")
             .map_err(|_| "service cgroup unavailable")?;
         if !own.lines().any(|line| {
@@ -435,6 +438,7 @@ impl Sandbox {
         for record in records {
             self.cleanup(&record).await?;
         }
+        let mut witnesses = Vec::new();
         for runtime in ["python", "jvm"] {
             let Some(worker_image) = self.config.image(runtime) else {
                 continue;
@@ -515,20 +519,75 @@ impl Sandbox {
                     &broker,
                     &isolation_identity(Path::new("/proc/self"))?,
                 )?;
-                Ok::<(), String>(())
+                Ok::<Value, String>(json!({"runtimeId": runtime, "workerImage": worker_image,
+                    "brokerImage": self.config.broker_image, "worker": worker, "broker": broker,
+                    "pairedCleanupConfirmed": true}))
             }
             .await;
             let cleanup = self.cleanup_probes(&record, probes).await;
-            if let Err(error) = result {
-                return Err(match cleanup {
-                    Ok(()) => error,
-                    Err(cleanup) => format!("{error}; probe cleanup failed: {cleanup}"),
-                });
-            }
+            let witness = result.map_err(|error| match &cleanup {
+                Ok(()) => error,
+                Err(cleanup) => format!("{error}; probe cleanup failed: {cleanup}"),
+            })?;
             cleanup?;
+            witnesses.push(witness);
         }
+        self.retain_qualification(service_properties, witnesses)?;
         self.ready.store(true, Ordering::SeqCst);
         Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    fn retain_qualification(&self, _service: String, _witnesses: Vec<Value>) -> Result<(), String> {
+        Err("Linux qualification evidence is required".into())
+    }
+    #[cfg(target_os = "linux")]
+    fn retain_qualification(&self, service: String, witnesses: Vec<Value>) -> Result<(), String> {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let directory = self
+            .directory
+            .parent()
+            .ok_or("work directory unavailable")?
+            .join("qualifications");
+        if directory.is_symlink() {
+            return Err("unsafe qualification evidence directory".into());
+        }
+        std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+        std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| e.to_string())?;
+        let stat = std::fs::read_to_string("/proc/self/stat").map_err(|e| e.to_string())?;
+        let ticks = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().nth(19))
+            .ok_or("supervisor start identity unavailable")?;
+        let executable = std::fs::read("/proc/self/exe").map_err(|e| e.to_string())?;
+        let report = json!({"schemaVersion": 1, "tier": "OCI_SANDBOX", "qualified": true,
+            "hostBinding": self.host_binding, "completedAtUnixMs": crate::now_ms(),
+            "configuration": self.config, "maxConcurrent": self.capacity,
+            "serviceProperties": service, "supervisor": isolation_identity(Path::new("/proc/self"))?,
+            "supervisorStartTicks": ticks, "binarySha256": toolgate_cli::canonical::sha256_tagged(&executable),
+            "runtimes": witnesses,
+            "scope": "live local deployment probes and confirmed paired cleanup; no grants or effect authority"});
+        let name = format!(
+            "qualification-{}-{}",
+            std::process::id(),
+            crate::random_hex(16)
+        );
+        let temporary = directory.join(format!(".{name}.tmp"));
+        let target = directory.join(format!("{name}.json"));
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&temporary)
+            .map_err(|e| e.to_string())?;
+        file.write_all(&serde_json::to_vec(&report).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+        file.sync_all().map_err(|e| e.to_string())?;
+        std::fs::rename(temporary, target).map_err(|e| e.to_string())?;
+        std::fs::File::open(directory)
+            .and_then(|file| file.sync_all())
+            .map_err(|e| e.to_string())
     }
     async fn cleanup_probes(
         &self,

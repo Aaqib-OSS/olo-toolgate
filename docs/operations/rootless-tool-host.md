@@ -412,3 +412,22 @@ membership, source/images, 25 ms polling and monotonic observed times. Local
 assertion ceilings are 5 s for pair termination and 25 s for restart recovery,
 including controller command latency. They do not accept production SLOs or
 broader original security catalogs.
+
+## Live qualification evidence
+
+The managed service retains a private append-only `work/qualifications/` report
+only after both configured runtimes have passed actual worker/broker probes and
+confirmed paired cleanup. Failure to retain evidence prevents readiness. Reports
+bind the live supervisor PID and process start ticks, executable hash, host/tenant,
+exact sandbox configuration, capacity and both immutable image references.
+`qualification_status.py`, invoked by `enrollment-status.py` as the service user,
+requires exactly one matching report and the active delegated systemd kill boundary.
+Historical reports are preserved; stale reports cannot qualify a new process.
+This is local operator evidence inside the trusted managed host, not remote
+attestation, execution authority or permission to replay uncertain operations.
+
+Quickstart external custody disables both embedded native executors. Its exported
+bootstrap directory contains public configuration and verification certificates
+only. The managed runtime owns a separate key and execution journal. Public
+bootstrap export or package import cannot substitute for successful deployment
+probes and current Control authorization.

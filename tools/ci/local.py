@@ -71,6 +71,7 @@ POLICY = {
     'release-images.publish': 'publication',
     'release-maven.publish': 'publication',
     'release-typescript.publish': 'publication',
+    'development-release.select': 'publication',
     'development-release.prepare': 'publication',
     'development-release.publish': 'publication',
     'development-release.publish-marketplace': 'publication',

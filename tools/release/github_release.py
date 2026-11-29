@@ -50,7 +50,7 @@ def assets(run, repo, release_id):
     return result
 
 
-def publish(run, repo, tag, commit, folder, title, notes, prerelease=True, replace=False):
+def publish(run, repo, tag, commit, folder, title, notes, prerelease=True, replace=False, finalize=True):
     """Uploads folder as the release tag. With replace, remote assets that differ from or are absent in folder are
     deleted and uploaded again, even on a published release; otherwise they are refused."""
     files = sorted(path for path in folder.iterdir() if path.is_file())
@@ -116,5 +116,6 @@ def publish(run, repo, tag, commit, folder, title, notes, prerelease=True, repla
             raise ValueError('Uploaded release asset is missing: '+path.name)
     if set(remote) != set(expected):
         raise ValueError('Draft release has an incomplete asset set')
-    run('gh', 'release', 'edit', tag, '--repo', repo, '--draft=false', '--prerelease='+str(prerelease).lower(),
-        '--latest=false', '--title', title, '--notes-file', str(notes))
+    if finalize:
+        run('gh', 'release', 'edit', tag, '--repo', repo, '--draft=false', '--prerelease='+str(prerelease).lower(),
+            '--latest=false', '--title', title, '--notes-file', str(notes))

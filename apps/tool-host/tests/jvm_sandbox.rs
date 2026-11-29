@@ -114,6 +114,27 @@ public final class JavaWorker {
     let pool = Sandbox::open(configuration(), &directory, "java-fixture", 1).unwrap();
     assert!(!pool.available());
     pool.qualify().await.unwrap();
+    let evidence: Vec<_> = std::fs::read_dir(directory.join("qualifications"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .collect();
+    assert_eq!(evidence.len(), 1);
+    let evidence: Value = serde_json::from_slice(&std::fs::read(&evidence[0]).unwrap()).unwrap();
+    assert_eq!(evidence["tier"], "OCI_SANDBOX");
+    assert_eq!(evidence["hostBinding"], "java-fixture");
+    assert_eq!(evidence["supervisor"]["pid"], std::process::id());
+    assert_eq!(evidence["runtimes"].as_array().unwrap().len(), 2);
+    assert!(evidence["runtimes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|runtime| runtime["pairedCleanupConfirmed"] == true
+            && runtime["worker"].is_object()
+            && runtime["broker"].is_object()));
     for mode in ["success", "crash", "timeout", "cancel"] {
         let deadline = tool_host::now_ms() + if mode == "timeout" { 3000 } else { 20_000 };
         let input = input(mode, deadline);

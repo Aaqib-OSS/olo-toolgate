@@ -127,3 +127,24 @@ uploaded again, and an existing npm version is deleted before it is published
 again). Use a new manual run for fresh package coordinates. Runs for the
 same source branch are serialized. GitHub concurrency may replace an older pending
 run with a newer pending run; it is not a FIFO release queue.
+
+## Coherent isolated Java snapshots
+
+The verified development publisher selects a complete current-source main CI run
+(including all native and image gates), retains the three exact OCI archives and
+seven SDK execution witnesses, and checks correlated source/binary/image hashes.
+The exported manifests are imported before qualification so the tested bytes are
+the same bytes later promoted with `skopeo copy --preserve-digests`. All three
+isolated images require producing-gate vulnerability scans and CycloneDX SBOMs.
+Docker Hub credentials need access to the Tool Host, JVM worker and invocation
+broker repositories in addition to the core repositories.
+
+`demo3-runtime.json` follows the canonical distribution schema in
+`packages/contracts/schemas/distribution/isolated-java.schema.json`; it binds
+protocol 2, seven package versions and immutable images to one producing source.
+It always requires destination qualification and marks Marketplace acceptance
+pending. A successful producer gate cannot qualify a different host kernel.
+The verified development GitHub release remains draft until checksum and image
+provenance steps succeed. A package-only manual release does not advertise this
+runtime snapshot. Marketplace must freeze a coherent snapshot and pass its own
+published-image Gateway/MCP acceptance before promoting its development alias.

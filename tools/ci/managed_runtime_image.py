@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 from tools.ci.starter_jvm_image import image_digest
 
 RECIPE = ROOT/'apps/tool-host/packaging/runtime-container'
-FILES = {name: RECIPE/name for name in ('Containerfile', 'runtime-init.py', 'enrollment-status.py',
+FILES = {name: RECIPE/name for name in ('Containerfile', 'runtime-init.py', 'enrollment-status.py', 'qualification_status.py',
                                       'olo-toolgate-tool-host.service')}
 FILES.update({'prepare-images.py': ROOT/'apps/tool-host/packaging/prepare-images.py',
               'block_device.py': ROOT/'tools/security/block_device.py',
@@ -58,8 +58,12 @@ def build(broker_directory, output, engine='/usr/bin/podman'):
     archive = output/'tool-host.oci.tar'
     subprocess.run(command+['save', '--format=oci-archive', '--output', str(archive.resolve()), tag], env=env, check=True)
     selected = image_digest(archive)
-    inspected = subprocess.check_output(command+['image', 'inspect', '--format={{.Digest}}', tag], env=env, text=True).strip()
-    if selected != inspected or before != {name: sha(path) for name, path in FILES.items()} or sha(binary) != broker['binarySha256']:
+    imported = subprocess.check_output(command+['pull', 'oci-archive:'+str(archive.resolve())], env=env, text=True).strip().splitlines()[-1]
+    subprocess.run(command+['tag',imported,tag],env=env,check=True)
+    reference='localhost/olo-toolgate-tool-host@'+selected
+    inspected=json.loads(subprocess.check_output(command+['image','inspect',reference],env=env))[0]
+    if ((inspected.get('Digest') != selected and reference not in inspected.get('RepoDigests',[]))
+            or before != {name: sha(path) for name, path in FILES.items()} or sha(binary) != broker['binarySha256']):
         raise ValueError('Runtime source, binary or exported manifest changed')
     report = dict(schemaVersion=1, revision=revision, version=(ROOT/'VERSION').read_text().strip(),
         sources=before, binarySha256=sha(binary), archive=archive.name, archiveSha256=sha(archive),

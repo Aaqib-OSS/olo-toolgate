@@ -37,7 +37,8 @@ class ManagedRuntimeImageTests(unittest.TestCase):
         if 'info' in command:
             return json.dumps(dict(host=dict(security=dict(rootless=True), serviceIsRemote=False))).encode()
         if 'rev-parse' in command: return self.revision
-        if 'inspect' in command: return self.runtime_pin+'\n'
+        if 'inspect' in command: return json.dumps([dict(Digest=self.runtime_pin)])
+        if 'pull' in command: return 'd'*64+'\n'
         raise AssertionError(command)
 
     def test_build_uses_retained_binary_and_exports_candidate_without_qualification_claim(self):
@@ -47,7 +48,7 @@ class ManagedRuntimeImageTests(unittest.TestCase):
                 context = Path(command[-1])
                 copied.append((context/'olo-toolgate-tool-host').read_bytes())
                 self.assertIn('TOOL_HOST_SHA256='+runtime.sha(self.binary), command)
-            else:
+            elif 'save' in command:
                 Path(command[command.index('--output')+1]).write_bytes(b'exported runtime OCI bytes')
         with patch.object(runtime.subprocess, 'check_output', side_effect=self.query), \
                 patch.object(runtime.subprocess, 'run', side_effect=execute):

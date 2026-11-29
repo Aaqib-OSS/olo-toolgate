@@ -173,7 +173,7 @@ class LocalCiTests(unittest.TestCase):
                 self.assertNotIn('pull_request', self.workflows[name]['on'])
         self.assertNotIn('release-foundation', self.workflows)
         self.assertEqual(self.workflows['ci']['on']['push'], {'branches': ['**']})
-        self.assertEqual(set(self.workflows['development-release']['on']), {'workflow_call'})
+        self.assertEqual(set(self.workflows['development-release']['on']), {'workflow_dispatch','workflow_run'})
         self.assertEqual(set(self.workflows['manual-development-release']['on']), {'workflow_dispatch'})
 
     def test_loader_accepts_yaml_extension_and_all_on_forms(self):

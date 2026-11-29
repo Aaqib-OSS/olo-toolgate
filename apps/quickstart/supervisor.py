@@ -239,7 +239,9 @@ class LocalIdentity:
 
 
 # The Tool Host's device id: Control places server-tool calls on it, and the Gateway dispatches them there.
-TOOL_HOST='tool-host-local'
+TOOL_HOST=os.environ.get('TOOLGATE_TOOL_HOST_ID', 'tool-host-local')
+if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}', TOOL_HOST):
+    raise ValueError('TOOLGATE_TOOL_HOST_ID must be one explicit host identifier')
 # A second Tool Host the Gateway has no route to, like one on a laptop: it fetches its calls from Control. A deployment
 # that names it runs there, so moving a tool between machines is a redeploy.
 REMOTE_TOOL_HOST='tool-host-remote'
@@ -830,6 +832,14 @@ def external_tool_host_sandbox():
                 scratchBytes=8388608, **values)
 
 
+def embedded_tool_hosts(environment):
+    if external_tool_host_sandbox() is not None:
+        return []
+    return [subprocess.Popen(['/usr/local/bin/olo-toolgate-tool-host'],
+             env=dict(environment, TOOLGATE_TOOL_HOST_CONFIG='/data/run/'+name))
+            for name in ('tool-host.json', 'tool-host-remote.json')]
+
+
 def export_tool_host_bootstrap(config):
     """A public-only subpath mount; never export device, CA or signing private keys."""
     folder = DATA/'tool-host-bootstrap'
@@ -1205,11 +1215,7 @@ def main():
             child_env = {name:value for name,value in os.environ.items() if not name.startswith(('QUARKUS_DATASOURCE_', 'QUARKUS_FLYWAY_', 'TOOLGATE_REDIS_', 'TOOLGATE_CONTROL_PLATFORM_', 'TOOLGATE_CONTROL_VAULT_', 'TOOLGATE_CONTROL_IDENTITY_'))}
             gateway_env = dict(child_env, TOOLGATE_GATEWAY_CONFIG='/data/run/gateway.json',TOOLGATE_GATEWAY_CREDENTIALS='/data/run/credentials.json')
             children.append(subprocess.Popen(['/usr/local/bin/olo-toolgate-gateway'],env=gateway_env))
-            if external_tool_host_sandbox() is None:
-                host_env = dict(child_env, TOOLGATE_TOOL_HOST_CONFIG='/data/run/tool-host.json')
-                children.append(subprocess.Popen(['/usr/local/bin/olo-toolgate-tool-host'],env=host_env))
-            remote_env = dict(child_env, TOOLGATE_TOOL_HOST_CONFIG='/data/run/tool-host-remote.json')
-            children.append(subprocess.Popen(['/usr/local/bin/olo-toolgate-tool-host'],env=remote_env))
+            children.extend(embedded_tool_hosts(child_env))
             server = BoundedServer(('0.0.0.0',8080),Handler,ready_state)
             server.signal_gateway = lambda: children[1].send_signal(signal.SIGHUP)
             threading.Thread(target=server.serve_forever,daemon=True).start()

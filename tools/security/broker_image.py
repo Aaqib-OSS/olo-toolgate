@@ -77,8 +77,16 @@ def main():
     import sys
     sys.path.insert(0, str(ROOT))
     from tools.ci.starter_jvm_image import image_digest
-    if image_digest(archive) != image['Digest']:
-        raise RuntimeError('broker OCI export changed the prepared manifest')
+    selected = image_digest(archive)
+    # OCI export may compress previously uncompressed build layers. Import the
+    # exported bytes before qualification, never replace a qualified image later.
+    imported = subprocess.check_output(engine + ['pull', 'oci-archive:' + str(archive.resolve())],
+                                       env=engine_env, text=True).strip().splitlines()[-1]
+    subprocess.run(engine + ['tag', imported, tag], env=engine_env, check=True)
+    reference = 'localhost/olo-toolgate-invocation-broker@' + selected
+    prepared = json.loads(subprocess.check_output(engine + ['image', 'inspect', reference], env=engine_env))[0]
+    if prepared.get('Digest') != selected and reference not in prepared.get('RepoDigests', []):
+        raise RuntimeError('broker OCI import changed the exported manifest')
     report = {"revision": subprocess.check_output(GIT + ["rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "sourceSha256": before, "binarySha256": binary_digest, "image": reference,
               "archive": archive.name, "archiveSha256": hashlib.sha256(archive.read_bytes()).hexdigest(),

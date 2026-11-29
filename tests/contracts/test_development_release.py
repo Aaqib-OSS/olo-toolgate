@@ -25,14 +25,14 @@ class DevelopmentReleaseTests(unittest.TestCase):
             for name in names:(source/name).write_bytes(('checked '+name).encode())
             (source/'SHA256SUMS').write_text(''.join(development.digest(source/name)+'  '+name+'\n' for name in names),encoding='utf-8')
             with patch.object(development,'ROOT',root),patch.object(development,'OUTPUT',output),patch.object(development,'run') as run:
-                self.assertEqual(development.prepare_development_java_assets(),'1.0.0')
+                self.assertEqual(development.prepare_development_java_assets('1.0.0'),'1.0.0')
                 run.assert_not_called()
                 for name in names:self.assertEqual((assets/name).read_bytes(),(source/name).read_bytes())
                 self.assertEqual((root/'VERSION').read_text(),'0.10.0-dev\n')
                 self.assertEqual((contracts/'VERSION').read_text(),'1.0.0\n')
                 (source/names[0]).write_bytes(b'tampered jar')
                 with self.assertRaisesRegex(ValueError,'checksum'):
-                    development.prepare_development_java_assets()
+                    development.prepare_development_java_assets('1.0.0')
                 run.assert_not_called()
 
     def test_manual_build_prepares_the_pom_for_another_runner(self):
@@ -60,6 +60,7 @@ class DevelopmentReleaseTests(unittest.TestCase):
                  patch.object(manual_development,'ASSETS',assets),patch.object(manual_development,'CLIENTS',clients), \
                  patch.object(manual_development,'metadata',return_value=info),patch.object(manual_development,'run'), \
                  patch.object(manual_development,'startup_gate'), \
+                 patch.object(manual_development,'prepare_starter_worker'), \
                  patch.dict(os.environ,{'GITHUB_RUN_NUMBER':'1','DOCKERHUB_NAMESPACE':'fixture'}):
                 manual_development.build()
             self.assertEqual((assets/'toolgate-contracts-1.0.0-dev.fixture.pom').read_bytes(),b'prepared pom')
