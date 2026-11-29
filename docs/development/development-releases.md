@@ -47,7 +47,10 @@ this run. No push, schedule or `workflow_run` event can launch it independently.
 The source builders have no publishing credentials; the trusted controller
 consumes prepared bytes and the immutable source-selection artifact. Missing
 runtime images, seven SDK witnesses, scans, SBOMs or core/native gates stop release
-publication. The GitHub release remains draft until provenance succeeds.
+publication. The publisher records registry image digests as workflow outputs
+and hashes the final public asset bytes into `SHA256SUMS`, including updated
+compatibility and runtime metadata. The GitHub release remains draft until
+provenance succeeds.
 
 ## One version and isolated aliases
 

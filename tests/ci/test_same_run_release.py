@@ -1,5 +1,7 @@
 # Copyright 2026 OLO Labs; SPDX-License-Identifier: Apache-2.0
 import copy
+import hashlib
+import json
 import os
 import io
 from pathlib import Path
@@ -121,3 +123,61 @@ class SameRunReleaseTests(unittest.TestCase):
                  patch.object(development,'run',side_effect=run), \
                  patch.dict(os.environ,GITHUB_REF='refs/heads/main'):
                 with self.assertRaises(ReachedClientValidation):development.prepare(123,same_release=True)
+
+    def test_publication_hashes_final_assets_after_emitting_registry_digests(self):
+        from tools.release import github_release, images, isolated_images
+        version='3.0.0-dev.96'
+        selected=dict(commit=self.source,sourceCommit=self.source,sourceBranch='main',
+                      version=version,runId='123',runAttempt='1',branchAlias='main-fixture')
+        metadata=dict(**selected,publisherCommit=self.controller,verification='passed',tests='passed',
+                      releaseTag='v'+version,dockerTag=version,mavenVersion=version,binaryVersion=version)
+        core={name:'registry.invalid/'+name+'@sha256:'+'b'*64 for name in development.IMAGES}
+        isolated={name:'registry.invalid/'+name+'@sha256:'+'d'*64
+                  for name in ('tool_host','jvm_worker','invocation_broker')}
+        promotion=dict(version=version,pythonImage='registry.invalid/python@sha256:'+'e'*64,
+                       producerRun=dict(id=123))
+        for emit_outputs in (True,False):
+            with self.subTest(emit_outputs=emit_outputs),tempfile.TemporaryDirectory() as temporary:
+                output=Path(temporary);assets=output/'assets';assets.mkdir()
+                (assets/'development-release.json').write_text(json.dumps(metadata),encoding='utf-8')
+                (assets/'compatibility.json').write_text('{}',encoding='utf-8')
+                (assets/'RELEASE-NOTES.md').write_text('Tested release notes',encoding='utf-8')
+                (assets/'sample.olo').write_bytes(b'checked portable bot bytes')
+                evidence=output/'isolated/evidence'
+                for relative in ('sandbox/conformance.json','deployment/conformance.json',
+                                 'managed-runtime-image/image.json'):
+                    path=evidence/relative;path.parent.mkdir(parents=True,exist_ok=True)
+                    path.write_text('{}',encoding='utf-8')
+                github_output=output/'github-output'
+                with patch.object(development,'OUTPUT',output), \
+                     patch.object(development,'coordinates',return_value=('owner/repo',self.controller,'owner')), \
+                     patch.object(development_source,'load',return_value=selected), \
+                     patch.object(development,'run') as execute, \
+                     patch.object(github_release,'release',return_value=None), \
+                     patch.object(github_release,'publish') as publish_release, \
+                     patch.object(isolated_images,'verify',return_value=promotion), \
+                     patch.object(isolated_images,'publish',return_value=isolated), \
+                     patch.object(images,'publish',return_value=core), \
+                     patch.dict(os.environ,GITHUB_RUN_ID='123',GITHUB_RUN_ATTEMPT='1',
+                                GITHUB_REF='refs/heads/main',GITHUB_OUTPUT=str(github_output) if emit_outputs else ''):
+                    development.publish()
+                    self.assertEqual(publish_release.call_count,1)
+                    self.assertIs(publish_release.call_args.kwargs['finalize'],False)
+                    self.assertEqual(publish_release.call_args.args[3],self.source)
+                    sums=dict(line.split(maxsplit=1)[::-1] for line in (assets/'SHA256SUMS').read_text().splitlines())
+                    self.assertEqual(set(sums),{p.name for p in assets.iterdir() if p.name!='SHA256SUMS'})
+                    for name,checksum in sums.items():
+                        self.assertEqual(checksum,hashlib.sha256((assets/name).read_bytes()).hexdigest())
+                    published=json.loads((assets/'development-release.json').read_text())
+                    self.assertEqual(published['images'],core|isolated)
+                    self.assertEqual(published['isolatedJava']['marketplaceAcceptance'],'pending')
+                    self.assertEqual(json.loads((assets/'compatibility.json').read_text())['gatewayImage'],core['gateway'])
+                    if emit_outputs:
+                        expected=''.join(f'{name}_image={ref.split("@")[0]}\n{name}_digest={ref.split("@")[1]}\n'
+                                         for name,ref in (isolated|core).items())
+                        self.assertEqual(github_output.read_text(),expected)
+                    else:self.assertFalse(github_output.exists())
+                    self.assertEqual(execute.call_count,1)  # Registry side effects are mocked; only Helm is requested.
+                    development.finalize_development()
+                    self.assertEqual(publish_release.call_count,2)
+                    self.assertNotIn('finalize',publish_release.call_args.kwargs)

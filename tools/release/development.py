@@ -317,8 +317,8 @@ def publish():
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as output:
             for component,reference in images.items():
-                image,digest=reference.rsplit('@',1)
-                output.write(f'{component}_image={image}\n{component}_digest={digest}\n')
+                image,image_digest=reference.rsplit('@',1)
+                output.write(f'{component}_image={image}\n{component}_digest={image_digest}\n')
     metadata['isolatedJava']=isolated_images.compatibility(isolated,images)
     (assets/'demo3-runtime.json').write_text(json.dumps(dict(version=metadata['version'],sourceCommit=sha,
         **metadata['isolatedJava']),indent=2)+'\n')
