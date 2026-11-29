@@ -67,7 +67,11 @@ class TaggedReleaseTests(unittest.TestCase):
         self.assertIn('Rahul Nigam', combined)
         self.assertIn('Anupriya Srivastava', combined)
         manifest = json.loads((self.assets/'contributors.json').read_text(encoding='utf-8'))
-        self.assertEqual(manifest['fragments'], notes.load(ROOT)[1])
+        # Publication reads the fixture root. The checkout can have generated
+        # release metadata selecting a different contributor collection in CI.
+        version, fragments = notes.load(self.root)
+        self.assertEqual(manifest['version'], version)
+        self.assertEqual(manifest['fragments'], fragments)
         self.assertIn('RELEASE-NOTES.combined.md', tagged.verified_files(self.assets))
 
     def foundation_checksums(self):
