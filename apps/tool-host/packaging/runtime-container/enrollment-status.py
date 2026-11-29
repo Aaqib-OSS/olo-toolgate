@@ -28,7 +28,10 @@ def main():
     if os.geteuid() != 1000:
         raise SystemExit("run as the dedicated Tool Host user (1000:1000)")
     config = json.loads(Path("/run/toolgate-config/tool-host.json").read_text())
-    print(json.dumps(status(Path("/var/lib/toolgate-tool-host/identity"), config)))
+    from qualification_status import qualification
+    result = status(Path("/var/lib/toolgate-tool-host/identity"), config)
+    result.update(poolId=config['enrollment']['poolId'], qualification=qualification(config))
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":

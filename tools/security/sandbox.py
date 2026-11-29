@@ -95,7 +95,7 @@ def main():
     command += ['--setenv=' + name + '=' + value for name, value in environment.items()]
     command += [args.cargo, 'test', '-p', 'olo-toolgate-tool-host', '--lib', '--test', 'sandbox', '--test', 'dispatch',
                 *(['--test', 'jvm_sandbox'] if args.jvm_image else []),
-                '--locked', '--', '--ignored', '--test-threads=1']
+                '--locked', '--', '--ignored', '--test-threads=1', '--show-output']
     output = ROOT / 'build/security/sandbox'
     output.mkdir(parents=True, exist_ok=True)
     before = source_digest()
@@ -130,10 +130,16 @@ def main():
                and len(passed) == len(set(passed)) and before == source_digest())
     if args.jvm_image:
         success = success and 'java_worker_preserves_protocol_denies_network_and_cleans_up_after_failure_timeout_and_cancel' in passed
+    sdk_samples = re.findall(r'^SDK sample executed: (\S+)$', result.stdout, re.MULTILINE)
+    if args.jvm_samples:
+        requested = json.loads(args.jvm_samples.read_text(encoding='utf-8'))
+        expected = [row['toolId'] for row in requested]
+        success = success and bool(expected) and sorted(sdk_samples) == sorted(expected) and len(set(expected)) == len(expected)
     report = {'revision': subprocess.check_output(GIT + ['rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
               'sourceSha256': before, 'image': args.image, 'brokerImage': args.broker_image,
               'jvmImage': args.jvm_image,
               'jvmSamplesSha256': hashlib.sha256(args.jvm_samples.read_bytes()).hexdigest() if args.jvm_samples else None,
+              'executedJvmSamples': sdk_samples,
               'brokerBinarySha256': evidence['binarySha256'], 'ioDevice': io_device, 'containerStoragePath': str(storage),
               'tier': 'OCI_SANDBOX', 'architecture': platform.machine(), 'passed': success, 'executedTests': passed,
               'scope': ('Python rootless worker and per-invocation broker identity/namespace separation with paired lifecycle'

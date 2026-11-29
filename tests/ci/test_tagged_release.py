@@ -262,11 +262,13 @@ class UnifiedPublicationWorkflowTests(unittest.TestCase):
         steps=job['steps'];attest=[s for s in steps if s.get('uses','').startswith('actions/attest-build-provenance@')]
         # Marketplace publication belongs to its own repository.
         self.assertNotIn('publish-marketplace',workflows['development-release']['jobs'])
-        self.assertEqual(len(attest),len(shared.IMAGES)+1)
+        self.assertEqual(len(attest),len(shared.IMAGES)+5)
         self.assertEqual({a['with'].get('subject-name') for a in attest if a['with'].get('push-to-registry')},
             {'${{ steps.push.outputs.'+c+'_image }}' for c in shared.IMAGES})
-        self.assertEqual(steps[-1]['run'],'python tools/release/development.py finalize')
-        self.assertTrue(all("refs/tags/" in a['if'] for a in attest))
+        self.assertEqual(steps[-2]['run'],'python tools/release/development.py finalize')
+        self.assertEqual(steps[-1]['run'],'python tools/release/development.py finalize-development')
+        self.assertEqual(sum("refs/tags/" in a['if'] for a in attest),len(shared.IMAGES)+1)
+        self.assertEqual(sum("refs/heads/main" in a['if'] for a in attest),4)
 
     def test_publishers_can_run_when_any_sibling_publisher_fails(self):
         for name,prerequisite,expected in (

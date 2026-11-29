@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.parse import urlsplit
 
@@ -93,11 +94,12 @@ def unified_run(repo, sha, run_id):
         ensure_unpublished(repo)
     elif ref!='refs/heads/main':raise ValueError('Only main or an exact version tag can publish')
     if (workflow.get('head_sha')!=sha or workflow.get('head_branch')!=branch
-            or workflow.get('path')!='.github/workflows/ci.yml'
+            or workflow.get('path') not in ('.github/workflows/ci.yml', '.github/workflows/ci-manual.yml')
             or workflow.get('event') not in ('push','workflow_dispatch')):
         raise ValueError('The unified CI run must match this branch/tag and checkout')
     jobs=api(f'repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100')['jobs']
-    required={'admission / admit','preflight / metadata','foundation / check','clients / public-bundle','images / verify'}
+    required={'preflight / metadata','foundation / check','clients / public-bundle','images / verify'}
+    if workflow['path'] == '.github/workflows/ci.yml': required.add('admission / admit')
     found={job['name'] for job in jobs if job.get('status')=='completed' and job.get('conclusion')=='success'}
     if not required<=found:raise ValueError('Every unified CI gate must complete successfully before release')
     targets={'x86_64-unknown-linux-gnu','aarch64-unknown-linux-gnu','x86_64-pc-windows-msvc','aarch64-pc-windows-msvc','x86_64-apple-darwin','aarch64-apple-darwin'}
@@ -109,11 +111,10 @@ def unified_run(repo, sha, run_id):
     return dict.fromkeys(WORKFLOWS,int(run_id))
 
 
-def prepare_development_java_assets():
+def prepare_development_java_assets(version):
     """Copy the checked Java distribution without changing versions or invoking Gradle."""
     from tools.release.tagged import verified_files
     folder=OUTPUT/'foundation/build/release'
-    version=(ROOT/'packages/contracts/VERSION').read_text(encoding='utf-8').strip()
     required={f'toolgate-contracts-{version}{classifier}.jar' for classifier in ('','-sources','-javadoc')}
     required.update(f'toolgate-contracts-{version}.{extension}' for extension in ('pom','module'))
     if not required<=verified_files(folder):
@@ -179,15 +180,25 @@ def prepare(run_id=None):
         from tools.release.tagged import prepare_assets
         prepare_assets(selected)
         return
-    java_version=prepare_development_java_assets()
-    base=java_version.split('-')[0]
-    version=f"{base}-dev.{os.environ['GITHUB_RUN_NUMBER']}"
+    java_version=prepare_development_java_assets(tool_version)
+    version=java_version
+    if manifest['version'] != version or tool_version != version:
+        raise ValueError('Every tested first-party component must use the same release version')
+    from tools.release.tagged import verified_files
+    verified_files(foundation)
+    for path in foundation.iterdir():
+        if path.is_file() and path.name != 'SHA256SUMS': shutil.copyfile(path, assets/path.name)
+    from tools.release import isolated_images
+    isolated_images.collect(run,repo,selected['foundation'],OUTPUT,OUTPUT/'foundation',sha,version)
+    materials={path.relative_to(OUTPUT).as_posix():digest(path) for path in sorted(OUTPUT.rglob('*'))
+               if path.is_file() and (path.is_relative_to(assets) or path.name in ('image.tar','promotion.json')
+                                     or path.name.endswith('.oci.tar'))}
+    material_digest=hashlib.sha256(json.dumps(materials,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     (OUTPUT/'MAVEN_VERSION').write_text(version+'\n')
-    (assets/'development-release.json').write_text(json.dumps({'commit':sha,'ciRuns':selected,
+    (assets/'development-release.json').write_text(json.dumps({'schemaVersion':1,'version':version,'sourceCommit':sha,'commit':sha,'ciRuns':selected,'materialDigest':material_digest,
         'mavenVersion':version,'javaAssetVersion':java_version,'binaryVersion':manifest['version'],'releaseTag':'v'+version,
         'dockerTag':version},indent=2)+'\n')
-    from tools.release.notes import generate
-    generate(ROOT, assets)
+    # Keep the producing gate's versioned notes and package bytes unchanged.
 
 
 def publish():
@@ -198,13 +209,41 @@ def publish():
     repo,sha,namespace=coordinates();assets=OUTPUT/'assets'
     metadata=json.loads((assets/'development-release.json').read_text())
     if metadata['commit']!=sha:raise ValueError('Prepared SHA mismatch')
+    from tools.release import github_release
+    existing=github_release.release(run,repo,metadata['releaseTag'])
+    if existing:
+        with tempfile.TemporaryDirectory() as temporary:
+            run('gh','release','download',metadata['releaseTag'],'--repo',repo,'--pattern','development-release.json','--dir',temporary)
+            previous=json.loads((Path(temporary)/'development-release.json').read_text())
+        if any(previous.get(key)!=metadata[key] for key in ('commit','version','materialDigest')):
+            raise ValueError('Existing release uses different source or artifact bytes; refusing registry writes')
     from tools.release import images as image_publication
     def prepare_image(component):
         folder=OUTPUT/component
         verify_checksums(folder)
         run('docker','load','-i',str(folder/'image.tar'))
-    images=image_publication.publish(run,repo,sha,namespace,IMAGES,metadata['dockerTag'],prepare=prepare_image)
+    from tools.release import isolated_images
+    isolated = isolated_images.verify(OUTPUT/'isolated',sha,metadata['version'])
+    images=isolated_images.publish(OUTPUT/'isolated',sha,metadata['version'],namespace)
+    images.update(image_publication.publish(run,repo,sha,namespace,IMAGES,metadata['dockerTag'],prepare=prepare_image))
     metadata['images']=images
+    if os.environ.get('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as output:
+            for component,reference in images.items():
+                image,digest=reference.rsplit('@',1)
+                output.write(f'{component}_image={image}\n{component}_digest={digest}\n')
+    metadata['isolatedJava']=isolated_images.compatibility(isolated,images)
+    (assets/'demo3-runtime.json').write_text(json.dumps(dict(version=metadata['version'],sourceCommit=sha,
+        **metadata['isolatedJava']),indent=2)+'\n')
+    compatibility=assets/'compatibility.json'
+    distribution=json.loads(compatibility.read_text())
+    distribution.update(gatewayImage=images['gateway'],controlImage=images['control'],quickstartImage=images['quickstart'],
+                        securedDeviceImage=images['secured_device'],isolatedJava=metadata['isolatedJava'])
+    compatibility.write_text(json.dumps(distribution,indent=2)+'\n')
+    for name,relative in [('demo3-producer-conformance.json','sandbox/conformance.json'),
+                          ('demo3-producer-deployment.json','deployment/conformance.json'),
+                          ('demo3-managed-runtime-image.json','managed-runtime-image/image.json')]:
+        shutil.copyfile(OUTPUT/'isolated/evidence'/relative,assets/name)
     (assets/'development-release.json').write_text(json.dumps(metadata,indent=2)+'\n')
     for document in ('LICENSE', 'NOTICE.md'):
         shutil.copyfile(ROOT/document, assets/document)
@@ -215,15 +254,25 @@ def publish():
     notes.write_text(notes.read_text()+'\n'+(assets/'RELEASE-NOTES.md').read_text(), encoding='utf-8', newline='\n')
     tag=metadata['releaseTag']
     from tools.release import github_release
-    github_release.publish(run, repo, tag, sha, assets, 'ToolGate development '+sha[:12], notes)
+    github_release.publish(run, repo, tag, sha, assets, 'ToolGate development '+sha[:12], notes,finalize=False)
+
+
+def finalize_development():
+    repo,sha,_=coordinates()
+    metadata=json.loads((OUTPUT/'assets/development-release.json').read_text())
+    if metadata['commit']!=sha:raise ValueError('Prepared SHA mismatch')
+    from tools.release import github_release
+    github_release.publish(run,repo,metadata['releaseTag'],sha,OUTPUT/'assets',
+                           'ToolGate development '+sha[:12],OUTPUT/'notes.md')
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('operation',choices=('prepare','publish','publish-maven','finalize','validate-maven'));parser.add_argument('--run-id',type=int);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('operation',choices=('prepare','publish','publish-maven','finalize','finalize-development','validate-maven'));parser.add_argument('--run-id',type=int);args=parser.parse_args()
     if args.operation=='prepare':prepare(args.run_id)
     else:
         if args.run_id is not None:parser.error('--run-id applies only to prepare')
         if args.operation=='publish':publish()
+        elif args.operation=='finalize-development':finalize_development()
         elif args.operation=='validate-maven':validate_maven_repository()
         else:
             from tools.release import tagged

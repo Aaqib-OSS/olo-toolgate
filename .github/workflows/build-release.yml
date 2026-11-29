@@ -188,6 +188,10 @@ jobs:
         path: build/product-release
         run-id: ${{ needs.select.outputs.buildRun }}
         github-token: ${{ github.token }}
+    - name: Install digest-preserving OCI promotion tooling
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y skopeo
     - name: Install checksum-verified Helm
       run: |
         curl --fail --location --proto '=https' -o helm.tar.gz https://get.helm.sh/helm-v3.17.3-linux-amd64.tar.gz

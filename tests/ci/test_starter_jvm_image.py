@@ -117,7 +117,7 @@ class StarterJvmImageTests(unittest.TestCase):
 
     def test_linux_containment_requires_the_shared_jvm_artifact_and_live_java_gate(self):
         job = yaml.safe_load((image.ROOT/'.github/workflows/foundation.yml').read_text())['jobs']['rust']
-        self.assertEqual('starter-jvm', job['needs'])
+        self.assertIn('starter-jvm', job['needs'])
         script = '\n'.join(step.get('run', '') for step in job['steps'])
         self.assertIn('starter_jvm_image.py import', script)
         self.assertIn('--test jvm_sandbox', script)

@@ -47,6 +47,24 @@ must be available to the unit. A user-manager service may need administrator
 configuration of its parent delegation. Missing controllers refuse startup;
 removing an I/O limit to make startup succeed changes the security boundary.
 
+The managed runtime container is a privileged outer runtime hosting its own
+systemd and a dedicated unprivileged rootless Tool Host service. The outer
+container runtime, its administrator and the host kernel are trusted components;
+worker isolation does not protect against their compromise. It requires actual
+cgroup delegation and local rootless Podman/crun. An outer container health check
+does not establish those capabilities or qualify its deployment.
+
+The Linux foundation producer retains the static Tool Host binary, the exact
+broker OCI archive, JVM archive and a managed runtime candidate using that same
+binary. Runtime image metadata stays `not-qualified` until actual container and
+destination acceptance is executed. The package producer builds all seven Demo 3
+archives with the current product version and one mandatory JVM image pin; it
+does not support native packaging. The rootless JVM gate stages their verified
+JAR bytes and executes one read-only sample per package, including
+`examples.loans/evaluate`. The gate requires actual sample execution witnesses
+and retains the input inventory. This is worker-level SDK evidence, not
+Gateway/MCP operation finalization or release availability.
+
 Prepare the administrator-approved Python image as the service user, with its
 configured `HOME` and `XDG_RUNTIME_DIR`. Resolve and review an immutable reference
 such as `docker.io/library/python@sha256:<manifest digest>`, then explicitly pull
@@ -394,3 +412,30 @@ membership, source/images, 25 ms polling and monotonic observed times. Local
 assertion ceilings are 5 s for pair termination and 25 s for restart recovery,
 including controller command latency. They do not accept production SLOs or
 broader original security catalogs.
+
+## Live qualification evidence
+
+The managed container uses a pinned Ubuntu 24.04 base with distribution updates
+applied during the build. Its locked service account has UID/GID 1000, no
+supplementary groups, and explicit 65,536-entry subordinate UID/GID ranges.
+Image construction checks those identities and verifies the systemd unit.
+These packaging checks do not replace live rootless worker/broker qualification
+on the destination kernel. The producing gate scans the complete image for
+HIGH/CRITICAL findings without suppressions before it can be published.
+
+The managed service retains a private append-only `work/qualifications/` report
+only after both configured runtimes have passed actual worker/broker probes and
+confirmed paired cleanup. Failure to retain evidence prevents readiness. Reports
+bind the live supervisor PID and process start ticks, executable hash, host/tenant,
+exact sandbox configuration, capacity and both immutable image references.
+`qualification_status.py`, invoked by `enrollment-status.py` as the service user,
+requires exactly one matching report and the active delegated systemd kill boundary.
+Historical reports are preserved; stale reports cannot qualify a new process.
+This is local operator evidence inside the trusted managed host, not remote
+attestation, execution authority or permission to replay uncertain operations.
+
+Quickstart external custody disables both embedded native executors. Its exported
+bootstrap directory contains public configuration and verification certificates
+only. The managed runtime owns a separate key and execution journal. Public
+bootstrap export or package import cannot substitute for successful deployment
+probes and current Control authorization.

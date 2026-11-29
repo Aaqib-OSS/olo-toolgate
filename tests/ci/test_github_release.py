@@ -72,6 +72,15 @@ class GithubReleaseTests(unittest.TestCase):
         self.assertFalse(self.current['draft'])
         self.assertEqual(self.calls[-1][:3],('gh','release','edit'))
 
+    def test_staging_retains_draft_until_provenance_has_completed(self):
+        github_release.publish(self.command,'olo-labs/olo-toolgate','dev-test','a'*40,
+                               self.folder,'development','notes.md',finalize=False)
+        self.assertTrue(self.current['draft'])
+        self.assertEqual(set(self.remote),{'package.zip','SHA256SUMS'})
+        self.assertFalse(any(call[:3] == ('gh','release','edit') for call in self.calls))
+        self.publish()
+        self.assertFalse(self.current['draft'])
+
     def test_lost_create_or_upload_response_is_reconciled_without_duplicate_upload(self):
         self.fail_create = True
         self.fail_upload = True

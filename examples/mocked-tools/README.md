@@ -19,9 +19,11 @@ The database example, which queries a real (embedded) database rather than retur
 
 ## Build and try
 
-An isolated Java 21 build supplies `-PtoolgateJvmImageDigest=sha256:<digest>` and
-`-PtoolgatePackageVersion=<new version>` to the same commands below. All seven
-packages then declare the same immutable worker pin and the new version. Publish
+Java 21 packaging requires `-PtoolgateJvmImageDigest=sha256:<digest>` or
+`TOOLGATE_JVM_IMAGE_DIGEST`. Missing isolation never falls back to native
+packaging. All seven packages use the current product `VERSION`; an explicit
+`-PtoolgatePackageVersion=<new version>` may select a new authoring version.
+All seven packages declare the same immutable worker pin and the new version. Publish
 these as new archives; existing package versions and unknown operations must not
 be rewritten. Image availability alone does not qualify Marketplace startup;
 see the [remaining Demo 3 acceptance](../../docs/plans/marketplace-demo3-java.md).
@@ -29,7 +31,7 @@ see the [remaining Demo 3 acceptance](../../docs/plans/marketplace-demo3-java.md
 As for the [Java example tools](../java-tools/README.md#build-and-test): publish the SDK and build the `toolgate` CLI once, then here:
 
 ```sh
-./gradlew check toolgatePackage     # every example: tests, @Example self-tests, build/toolgate/<example>-0.1.0.olotool
+./gradlew -PtoolgateJvmImageDigest=sha256:<qualified-image-digest> check toolgatePackage
 cd fraud-detection
 cp toolgate.dev.example.json toolgate.dev.json
 toolgate dev                        # serve it over stdio to an MCP client

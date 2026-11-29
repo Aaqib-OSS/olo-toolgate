@@ -20,6 +20,17 @@ spec.loader.exec_module(quickstart)
 
 
 class ExternalHostTests(unittest.TestCase):
+    def test_external_custody_starts_neither_embedded_native_executor(self):
+        with patch.dict(os.environ, self.environment(), clear=True), patch.object(quickstart.subprocess, 'Popen') as spawn:
+            self.assertEqual([], quickstart.embedded_tool_hosts({}))
+        spawn.assert_not_called()
+
+    def test_other_demos_keep_their_two_explicit_native_hosts(self):
+        with patch.dict(os.environ, {}, clear=True), patch.object(quickstart.subprocess, 'Popen') as spawn:
+            self.assertEqual(2, len(quickstart.embedded_tool_hosts({})))
+        self.assertEqual(['/data/run/tool-host.json', '/data/run/tool-host-remote.json'],
+                         [call.kwargs['env']['TOOLGATE_TOOL_HOST_CONFIG'] for call in spawn.call_args_list])
+
     def environment(self):
         return dict(TOOLGATE_QUICKSTART_EXTERNAL_TOOL_HOST='true', **{
             name: 'registry.example/toolgate/image@sha256:'+char*64
