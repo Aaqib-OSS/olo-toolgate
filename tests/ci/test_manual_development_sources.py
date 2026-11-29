@@ -48,6 +48,7 @@ class ManualSourceTests(unittest.TestCase):
             self.assertEqual({info[k] for k in ('version','displayVersion','libraryVersion','binaryVersion','dockerTag')},
                              {version})
             self.assertEqual(info['releaseTag'], 'v'+version)
+            self.assertEqual(info['branchAlias'], source.branch_key(branch))
             self.assertEqual(info['numericVersion'], '1.0.0.42')
             reserve.assert_not_called()
 
@@ -75,7 +76,7 @@ class ManualSourceTests(unittest.TestCase):
         info = self.select()
         with patch.object(source, 'load', return_value=info):
             source.verify(info)
-            for key, value in [('sourceBranch','main'), ('commit','b'*40), ('version','9.0.0')]:
+            for key, value in [('sourceBranch','main'), ('commit','b'*40), ('version','9.0.0'), ('branchAlias','substituted')]:
                 with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'differs'):
                     source.verify({**info, key:value})
             # Re-running failed jobs publishes the identity the first attempt selected.

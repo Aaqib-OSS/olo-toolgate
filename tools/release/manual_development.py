@@ -161,7 +161,7 @@ def publish():
     images = image_publication.publish(run, repo, info['commit'], namespace,
         {component:(name+':manual-development',name) for component,name in IMAGES.items()},
         info['dockerTag'], source_branch=info['sourceBranch'],
-        branch_alias='dev-'+info['branchKey'])
+        branch_alias='dev-'+info['branchAlias'])
     owner = repo.split('/')[0].lower()
     run('docker', 'run', '--rm', '--env', 'GH_TOKEN', '--env', 'GITHUB_ACTOR',
         '--env', 'HELM_OWNER='+owner, '--env', 'HELM_VERSION='+info['libraryVersion'],
@@ -227,7 +227,7 @@ def publish_typescript():
     run('npm', 'publish', str(package), '--registry', 'https://npm.pkg.github.com',
         '--tag', tag, '--ignore-scripts')
     if image_publication.current_head(run, os.environ['GITHUB_REPOSITORY'], info['sourceBranch'], info['commit']):
-        for alias in ['dev-'+info['branchKey']]+(['dev'] if info['sourceBranch'] == 'main' else []):
+        for alias in ['dev-'+info['branchAlias']]+(['dev'] if info['sourceBranch'] == 'main' else []):
             run('npm', 'dist-tag', 'add', '@olo-labs/toolgate-contracts@'+info['version'], alias,
                 '--registry', 'https://npm.pkg.github.com')
 

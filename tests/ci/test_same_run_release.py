@@ -14,11 +14,11 @@ from tools.release import development, development_source
 class SameRunReleaseTests(unittest.TestCase):
     def test_publisher_refuses_substituted_source_version_or_controller(self):
         selected=dict(commit='a'*40,sourceCommit='a'*40,sourceBranch='feature/test',version='3.0.0-dev.test.1',
-                      runId='123',runAttempt='1',branchKey='test')
+                      runId='123',runAttempt='1',branchAlias='test')
         metadata=dict(**selected,publisherCommit='c'*40,verification='passed',tests='passed')
         with patch.object(development_source,'load',return_value=selected),patch.object(development_source,'verify'):
             self.assertEqual(development.publication_source(metadata,'c'*40),'a'*40)
-            for field in ('commit','sourceCommit','sourceBranch','version','runId','runAttempt','branchKey','publisherCommit','verification','tests'):
+            for field in ('commit','sourceCommit','sourceBranch','version','runId','runAttempt','branchAlias','publisherCommit','verification','tests'):
                 with self.subTest(field=field):
                     with self.assertRaisesRegex(ValueError,'immutable same-run'):
                         development.publication_source({**metadata,field:'substituted'},'c'*40)

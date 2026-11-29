@@ -75,7 +75,7 @@ class DevelopmentReleaseTests(unittest.TestCase):
             assets=output/'assets';assets.mkdir(parents=True)
             (assets/'RELEASE-NOTES.md').write_text('release notes',encoding='utf-8')
             version='1.0.0-dev.42'
-            info={'commit':sha,'binaryVersion':version,'dockerTag':version,'libraryVersion':version,'releaseTag':'v'+version,'sourceBranch':'main','branchKey':'main-fixture'}
+            info={'commit':sha,'binaryVersion':version,'dockerTag':version,'libraryVersion':version,'releaseTag':'v'+version,'sourceBranch':'main','branchAlias':'main-fixture'}
             (assets/'development-release.json').write_text(json.dumps(info),encoding='utf-8')
             (assets/'compatibility.json').write_text('{}',encoding='utf-8')
             pom=assets/('toolgate-contracts-'+version+'.pom');pom.write_bytes(b'prepared pom')

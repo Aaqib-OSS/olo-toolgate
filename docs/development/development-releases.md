@@ -63,7 +63,10 @@ release counters. Preparation does not commit version edits to the source branch
 Container tags use the full version. The Helm chart uses that version for its
 chart, app version and image tags. GitHub prerelease names also include a branch
 key and run identity. Branch keys use a readable slug plus a hash, so similar
-branch names cannot share an alias.
+branch names cannot share an alias. The generated `development-source.json` and
+publication metadata call this public value `branchAlias`; it is derived from
+the branch name and is never a credential. Source secret scanning includes the
+prepared overlay and keeps all credential rules enabled.
 
 Docker and npm expose a `dev-<branch-key>` alias only when the selected SHA is still
 the current head of that branch. Docker also exposes `dev-branch` for the latest

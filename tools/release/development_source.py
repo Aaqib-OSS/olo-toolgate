@@ -49,7 +49,7 @@ def select(branch, commit):
                 channel='Development', version=version, displayVersion=version,
                 numericVersion=numeric['numericVersion'], macosBuild=numeric['macosBuild'],
                 binaryVersion=version, libraryVersion=version, dockerTag=version,
-                releaseTag='v'+version, branchKey=key,
+                releaseTag='v'+version, branchAlias=key,
                 runId=run_id, runAttempt=attempt, verification='not-run', tests='not-run',
                 ciRuns={}, trigger='workflow_dispatch')
 

@@ -269,7 +269,7 @@ def publication_source(metadata, controller_sha):
     from tools.release import development_source
     selected=development_source.load()
     development_source.verify(selected)
-    fields=('commit','sourceCommit','sourceBranch','version','runId','runAttempt','branchKey')
+    fields=('commit','sourceCommit','sourceBranch','version','runId','runAttempt','branchAlias')
     if (any(metadata.get(field)!=selected[field] for field in fields)
             or metadata.get('publisherCommit')!=controller_sha
             or metadata.get('verification')!='passed' or metadata.get('tests')!='passed'):
@@ -302,7 +302,7 @@ def publish():
     isolated = isolated_images.verify(OUTPUT/'isolated',sha,metadata['version'])
     images=isolated_images.publish(OUTPUT/'isolated',sha,metadata['version'],namespace)
     images.update(image_publication.publish(run,repo,sha,namespace,IMAGES,metadata['dockerTag'],prepare=prepare_image,
-        source_branch=metadata['sourceBranch'],branch_alias='dev-'+metadata['branchKey']))
+        source_branch=metadata['sourceBranch'],branch_alias='dev-'+metadata['branchAlias']))
     owner=repo.split('/')[0].lower()
     run('docker','run','--rm','--env','GH_TOKEN','--env','GITHUB_ACTOR',
         '--env','HELM_OWNER='+owner,'--env','HELM_VERSION='+metadata['version'],
