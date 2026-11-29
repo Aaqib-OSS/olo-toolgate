@@ -21,9 +21,17 @@ LABEL org.opencontainers.image.title="OLO ToolGate Linux device" \
       org.opencontainers.image.revision=$REVISION \
       org.opencontainers.image.source="https://github.com/olo-labs/olo-toolgate" \
       org.opencontainers.image.licenses="Apache-2.0"
+# Bootstrap HTTPS from the selected release's public OS trust bundle. No tenant
+# identity, signing key or private deployment state is copied.
+COPY --from=release /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 # Patch the independent Noble base before installing other packages.
 # Zero retries mitigates CVE-2026-109518 while bootstrapping patched APT.
-RUN apt-get -o Acquire::Retries=0 update && \
+RUN test -s /etc/ssl/certs/ca-certificates.crt && \
+    sed -i -e 's@http://@https://@g' \
+      -e 's@https://archive.ubuntu.com@https://azure.archive.ubuntu.com@g' \
+      -e 's@https://security.ubuntu.com@https://azure.archive.ubuntu.com@g' \
+      /etc/apt/sources.list.d/ubuntu.sources && \
+    apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=0 update && \
     apt-get -o Acquire::Retries=0 install -y --no-install-recommends --only-upgrade apt libapt-pkg6.0t64 && \
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' apt)" ge 2.8.4ubuntu0.1 && \
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libapt-pkg6.0t64)" ge 2.8.4ubuntu0.1 && \

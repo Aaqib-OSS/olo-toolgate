@@ -11,11 +11,16 @@ release jobs publish it alongside Control, Gateway and Quickstart, using the sam
 commit and `dev` tags. The current published platform is Linux AMD64; the Dockerfile
 also supports extracting the ARM64 client when built for that platform.
 
-The device runtime starts from its own Ubuntu Noble base; it extracts only the
-matching native client from Quickstart. Its build patches APT/libapt-pkg to at
-least 2.8.4ubuntu0.1 before installing other packages. The secured-device build
-requires that fixed package floor in its supplied device base. Both final images
-must pass HIGH/CRITICAL vulnerability scans before release.
+The device runtime starts from its own Ubuntu Noble base. It extracts the matching
+native client and public OS CA bundle from Quickstart. The bundle bootstraps
+HTTPS package downloads before the independent base installs ca-certificates;
+private Quickstart state and identity keys are not copied. Its build patches
+APT/libapt-pkg to at least 2.8.4ubuntu0.1 before installing other packages. The
+secured-device build requires that fixed package floor in its supplied base.
+Both use the HTTPS Ubuntu Azure archive/security mirror (Ubuntu Ports stays on
+its HTTPS endpoint), preserve Ubuntu signing keys and release suites, and stop
+on any refresh error instead of using stale indexes. Both final images must
+pass HIGH/CRITICAL vulnerability scans before release.
 
 ## Signed tool packages
 

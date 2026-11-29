@@ -22,6 +22,11 @@ class UbuntuImageSecurityTests(unittest.TestCase):
                     self.assertIn('--only-upgrade apt libapt-pkg6.0t64',stage)
                     self.assertIn('Acquire::Retries=0 update',stage)
                     self.assertIn('Acquire::Retries=0 install',stage)
+                    self.assertIn("sed -i -e 's@http://@https://@g'",stage)
+                    self.assertIn("https://azure.archive.ubuntu.com",stage)
+                    self.assertNotIn("trusted=yes",stage)
+                    self.assertIn('APT::Update::Error-Mode=any',stage)
+                    self.assertLess(stage.index('test -s /etc/ssl/certs/ca-certificates.crt'),stage.index('apt-get'))
                     for package in ('apt','libapt-pkg6.0t64'):
                         self.assertRegex(stage,r"dpkg --compare-versions .+ "+re.escape(package)+r'.+ ge 2\.8\.4ubuntu0\.1')
                     self.assertLess(stage.index('--only-upgrade apt'),stage.index('ge 2.8.4ubuntu0.1'))
@@ -31,6 +36,15 @@ class UbuntuImageSecurityTests(unittest.TestCase):
         stage=(ROOT/'apps/device/secured.Dockerfile').read_text()
         self.assertLess(stage.index('ge 2.8.4ubuntu0.1'),stage.index('apt-get'))
         self.assertIn('libapt-pkg6.0t64',stage)
+        self.assertIn('APT::Update::Error-Mode=any',stage)
+
+    def test_bare_device_bootstraps_https_with_only_the_public_os_ca_bundle(self):
+        stage=(ROOT/'apps/device/Dockerfile').read_text()
+        copy='COPY --from=release /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt'
+        self.assertIn(copy,stage)
+        self.assertLess(stage.index(copy),stage.index('apt-get'))
+        self.assertNotIn('Verify-Peer=false',stage)
+        self.assertNotIn('--allow-unauthenticated',stage)
 
     def test_device_and_secured_image_scans_remain_blocking(self):
         jobs=yaml.safe_load((ROOT/'.github/workflows/images.yml').read_text())['jobs']
