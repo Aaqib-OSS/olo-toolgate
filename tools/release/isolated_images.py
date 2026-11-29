@@ -64,7 +64,13 @@ def collect(run, repo, run_id, output, source, commit, version):
                 raise ValueError('Unsafe Demo 3 package path')
             paths.append(source/'build/release'/row['filename'])
     with tempfile.TemporaryDirectory() as temporary:
-        demo3_packages.stage(paths, Path(temporary), jvm['imageDigest'], version)
+        staged = demo3_packages.stage(paths, Path(temporary), jvm['imageDigest'], version)
+    witnessed = json.loads((evidence/'jvm-samples/samples.json').read_text())
+    fields = ('packageId','packageVersion','packageDigest','artifactDigest','toolId','arguments','runtimeImageDigest')
+    def inputs(rows):
+        return sorted(({field: row[field] for field in fields} for row in rows), key=lambda row:row['packageId'])
+    if inputs(staged) != inputs(witnessed):
+        raise ValueError('Published packages differ from the exact seven executed SDK inputs')
     rows = {}
     for component, folder, report in [('tool_host', evidence/'managed-runtime-image', runtime),
                                       ('jvm_worker', directory/'jvm', jvm),
