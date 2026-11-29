@@ -62,7 +62,10 @@ def trigger_message(event, event_name):
         sha = os.environ.get('GITHUB_SHA', '')
     elif event_name == 'workflow_run':
         run = event.get('workflow_run') or {}
-        if (run.get('conclusion') != 'success' or run.get('event') != 'push'
+        # Consume a completed operator-requested full CI run; never dispatch one.
+        manual_ci = (run.get('event') == 'workflow_dispatch'
+                     and run.get('path') == '.github/workflows/ci-manual.yml')
+        if (run.get('conclusion') != 'success' or (run.get('event') != 'push' and not manual_ci)
                 or run.get('head_branch') != 'main'
                 or (run.get('head_repository') or {}).get('full_name') != repository):
             return ''
