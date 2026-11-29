@@ -194,8 +194,8 @@ jobs:
           name="${row%%:*}"
           archive="${row#*:}"
           python tools/ci/oci_scan_input.py "$archive" "build/ci/oci-scan-inputs/$name"
-          docker run --rm -v "$PWD/build/ci/oci-scan-inputs/$name:/image:ro" -v "$PWD/.dev/trivy-cache:/root/.cache/trivy" -e TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2 aquasec/trivy:0.61.1 image --input /image --no-progress --exit-code 1 --severity HIGH,CRITICAL
           docker run --rm -v "$PWD/build/ci/oci-scan-inputs/$name:/image:ro" -v "$PWD/.dev/trivy-cache:/root/.cache/trivy" -v "$PWD/build/security/runtime-scans:/evidence" -e TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2 aquasec/trivy:0.61.1 image --input /image --no-progress --format cyclonedx --output "/evidence/$name-sbom.cdx.json"
+          docker run --rm -v "$PWD/build/ci/oci-scan-inputs/$name:/image:ro" -v "$PWD/.dev/trivy-cache:/root/.cache/trivy" -e TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2 aquasec/trivy:0.61.1 image --input /image --no-progress --exit-code 1 --severity HIGH,CRITICAL
         done
     - name: Retain containment evidence
       if: always()

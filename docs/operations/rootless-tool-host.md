@@ -415,6 +415,14 @@ broader original security catalogs.
 
 ## Live qualification evidence
 
+The managed container uses a pinned Ubuntu 24.04 base with distribution updates
+applied during the build. Its locked service account has UID/GID 1000, no
+supplementary groups, and explicit 65,536-entry subordinate UID/GID ranges.
+Image construction checks those identities and verifies the systemd unit.
+These packaging checks do not replace live rootless worker/broker qualification
+on the destination kernel. The producing gate scans the complete image for
+HIGH/CRITICAL findings without suppressions before it can be published.
+
 The managed service retains a private append-only `work/qualifications/` report
 only after both configured runtimes have passed actual worker/broker probes and
 confirmed paired cleanup. Failure to retain evidence prevents readiness. Reports
