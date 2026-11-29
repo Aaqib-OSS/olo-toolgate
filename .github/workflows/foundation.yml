@@ -193,8 +193,9 @@ jobs:
         for row in "jvm-worker:build/ci/starter-jvm/jvm-worker.oci.tar" "invocation-broker:build/security/broker-image/broker.oci.tar" "tool-host:build/security/managed-runtime-image/tool-host.oci.tar"; do
           name="${row%%:*}"
           archive="${row#*:}"
-          docker run --rm -v "$PWD/$archive:/image.oci.tar:ro" -v "$PWD/.dev/trivy-cache:/root/.cache/trivy" -e TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2 aquasec/trivy:0.61.1 image --input /image.oci.tar --no-progress --exit-code 1 --severity HIGH,CRITICAL
-          docker run --rm -v "$PWD/$archive:/image.oci.tar:ro" -v "$PWD/.dev/trivy-cache:/root/.cache/trivy" -v "$PWD/build/security/runtime-scans:/evidence" -e TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2 aquasec/trivy:0.61.1 image --input /image.oci.tar --no-progress --format cyclonedx --output "/evidence/$name-sbom.cdx.json"
+          python tools/ci/oci_scan_input.py "$archive" "build/ci/oci-scan-inputs/$name"
+          docker run --rm -v "$PWD/build/ci/oci-scan-inputs/$name:/image:ro" -v "$PWD/.dev/trivy-cache:/root/.cache/trivy" -e TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2 aquasec/trivy:0.61.1 image --input /image --no-progress --exit-code 1 --severity HIGH,CRITICAL
+          docker run --rm -v "$PWD/build/ci/oci-scan-inputs/$name:/image:ro" -v "$PWD/.dev/trivy-cache:/root/.cache/trivy" -v "$PWD/build/security/runtime-scans:/evidence" -e TRIVY_DB_REPOSITORY=ghcr.io/aquasecurity/trivy-db:2,mirror.gcr.io/aquasec/trivy-db:2 aquasec/trivy:0.61.1 image --input /image --no-progress --format cyclonedx --output "/evidence/$name-sbom.cdx.json"
         done
     - name: Retain containment evidence
       if: always()

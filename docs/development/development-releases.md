@@ -136,6 +136,9 @@ seven SDK execution witnesses, and checks correlated source/binary/image hashes.
 The exported manifests are imported before qualification so the tested bytes are
 the same bytes later promoted with `skopeo copy --preserve-digests`. All three
 isolated images require producing-gate vulnerability scans and CycloneDX SBOMs.
+Trivy consumes an extracted OCI layout: the scan-input helper validates the
+platform manifest, refuses links and unsafe paths, and verifies every blob hash
+while copying the retained archive bytes without rebuilding or converting images.
 Docker Hub credentials need access to the Tool Host, JVM worker and invocation
 broker repositories in addition to the core repositories.
 
