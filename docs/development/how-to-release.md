@@ -240,6 +240,11 @@ tag; the `dev`, `alpha`, `beta`, `rc` or stable `latest` npm alias advances only
 moves backwards. Container `dev`/`latest` aliases are not changed. GitHub stable releases
 also leave the repository's `latest` selection unchanged.
 
+The product pipeline attaches core image provenance to GHCR. The development
+publisher records its Docker Hub image digest attestations in GitHub alongside
+the attested release checksums. Both complete their required attestations before
+making the corresponding GitHub release public.
+
 `build-manifest.json` records the pinned release source commit, original build run and trusted
 release workflow commit. Attestations identify the controller workflow; this manifest binds
 its artifacts to the pinned source tree from that release line. `registry-publication.json` records

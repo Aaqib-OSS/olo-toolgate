@@ -65,8 +65,13 @@ not be addressed by replaying tests or changing the pinned Quarkus version.
 ### Maven Central resolution recovery
 
 `tools/ci/gradle_build.py` provides the shared recovery used by image builds,
-trigger SDK/package checks, Core MCP Java builds and foundation Java commands.
+trigger SDK/package checks, Core MCP Java builds, foundation Java commands
+and the Java SDK/example bootstrap scripts.
 Each foundation command retains its own directory under `build/ci/gradle/`.
+The SDK and example bootstraps use `java-sdk-bootstrap` and
+`java-examples-bootstrap` there; the examples job retains these diagnostic logs
+even when SDK preparation fails. Test execution remains outside this bootstrap
+retry.
 The runner permits three attempts
 total, with 5- and 15-second delays. Verified false-negative metadata retries
 use `--refresh-dependencies`; HTTP 429 retries preserve the existing cache to

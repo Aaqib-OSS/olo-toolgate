@@ -10,7 +10,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 out="$root/build/java-tool-examples"
 
-(cd "$root" && ./gradlew -q --configure-on-demand -I tools/ci/sdk-isolation.init.gradle :publishJavaSdkLocally && cargo build -q -p toolgate-cli)
+(cd "$root" && python3 tools/ci/gradle_build.py --log-directory build/ci/gradle/java-examples-bootstrap -- ./gradlew -q --configure-on-demand -I tools/ci/sdk-isolation.init.gradle :publishJavaSdkLocally && cargo build -q -p toolgate-cli)
 export TOOLGATE_CLI="${CARGO_TARGET_DIR:-$root/target}/debug/toolgate"
 builds=("$here/java-tools" "$here/mocked-tools" "$root/bot/tools")
 expected=0
