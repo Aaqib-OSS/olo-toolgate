@@ -37,6 +37,10 @@ exact run, compiled from the selected SHA with its single allocated version.
 Gate verification uses GitHub job display names, including
 `Build and qualify publication images / verify`. A missing, unfinished or failed
 gate blocks publication; the error lists the gates lacking successful completion.
+The trusted collector validates native package names and checksums against the
+immutable selection's `binaryVersion`, even when its controller checkout has a
+different `VERSION`. It does not restamp the controller or infer a version from
+available artifact filenames.
 
 The shared `development-release.yml` body is reusable only and is called within
 this run. No push, schedule or `workflow_run` event can launch it independently.

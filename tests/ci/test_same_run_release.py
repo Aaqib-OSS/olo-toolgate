@@ -101,3 +101,23 @@ class SameRunReleaseTests(unittest.TestCase):
         self.jobs=good
         next(job for job in self.jobs if job['name']==self.image_gate)['name']='build / verify'
         with self.assertRaisesRegex(ValueError,self.image_gate):self.select()
+
+    def test_collector_passes_immutable_binary_version_to_client_validation(self):
+        version='3.0.0-dev.96'
+        class ReachedClientValidation(Exception):pass
+        with tempfile.TemporaryDirectory() as temporary:
+            output=Path(temporary)/'publication'
+            def run(*args,**kwargs):
+                if args[:3]==('git','rev-parse','HEAD'):
+                    from types import SimpleNamespace
+                    return SimpleNamespace(stdout=self.controller+'\n')
+                if 'tools/client/manifest.py' in args:
+                    self.assertEqual(args[-2:],('--version',version))
+                    raise ReachedClientValidation
+            with patch.object(development,'OUTPUT',output), \
+                 patch.object(development,'coordinates',return_value=('owner/repo',self.controller,'owner')), \
+                 patch.object(development_source,'load',return_value=dict(commit=self.source,binaryVersion=version)), \
+                 patch.object(development,'same_run',return_value=dict.fromkeys(development.WORKFLOWS,123)), \
+                 patch.object(development,'run',side_effect=run), \
+                 patch.dict(os.environ,GITHUB_REF='refs/heads/main'):
+                with self.assertRaises(ReachedClientValidation):development.prepare(123,same_release=True)

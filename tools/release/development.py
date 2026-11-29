@@ -217,7 +217,8 @@ def prepare(run_id=None, same_release=False):
     run('gh','run','download',str(selected['quickstart']),'--repo',repo,'--name','device-evidence','--dir',str(OUTPUT/'device'))
     run('gh','run','download',str(selected['quickstart']),'--repo',repo,'--name','secured-device-evidence','--dir',str(OUTPUT/'secured_device'))
     run('gh','run','download',str(selected['quickstart']),'--repo',repo,'--name','langgraph-runtime-evidence','--dir',str(OUTPUT/'langgraph_runtime'))
-    run(sys.executable,'tools/client/manifest.py','--source',str(OUTPUT/'client'),'--output',str(assets))
+    run(sys.executable,'tools/client/manifest.py','--source',str(OUTPUT/'client'),'--output',str(assets),
+        *(['--version',selection['binaryVersion']] if same_release else []))
     if not (assets/'installers.json').exists():raise ValueError('Native installers required for release')
     # ZIP archives remain CI build inputs, never public Windows installation assets.
     for path in assets.iterdir():
