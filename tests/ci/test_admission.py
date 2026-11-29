@@ -329,6 +329,26 @@ class AdmissionTests(unittest.TestCase):
                 self.assertEqual(trigger_message(event,'workflow_run'),'')
                 lookup.assert_not_called()
 
+    def test_completed_manual_ci_keeps_rc_admission_and_does_not_dispatch_ci(self):
+        event={'workflow_run':{'event':'workflow_dispatch','path':'.github/workflows/ci-manual.yml',
+                              'conclusion':'success','head_sha':MERGE_SHA,'head_branch':'main',
+                              'head_repository':{'full_name':REPOSITORY}}}
+        with patch('tools.ci.admission.merged_pr_title',return_value=RC_TITLE) as lookup:
+            self.assertEqual(self.run_admission('true',event,'workflow_run'),'allow=true\n')
+        lookup.assert_called_once_with(REPOSITORY,MERGE_SHA)
+        with patch('tools.ci.admission.merged_pr_title',return_value='Regular change'):
+            self.assertEqual(self.run_admission('true',event,'workflow_run'),'allow=false\n')
+        with patch('tools.ci.admission.merged_pr_title') as lookup:
+            self.assertEqual(self.run_admission('false',event,'workflow_run'),'allow=false\n')
+        lookup.assert_not_called()
+        for changes in ({'path':'.github/workflows/manual-development-release.yml'}, {'path':None},
+                        {'conclusion':'failure'}, {'conclusion':'cancelled'}, {'head_branch':'feature/rc'},
+                        {'head_repository':{'full_name':'foreign/repository'}}):
+            with self.subTest(changes=changes), patch('tools.ci.admission.merged_pr_title') as lookup:
+                candidate={'workflow_run':{**event['workflow_run'],**changes}}
+                self.assertEqual(self.run_admission('true',candidate,'workflow_run'),'allow=false\n')
+                lookup.assert_not_called()
+
     def test_rc_prs_targeting_any_branch_are_rejected(self):
         for branch in ('main','master','develop','feature/rc',''):
             event={'pull_request':{'title':RC_TITLE,'base':{'ref':branch}}}

@@ -133,6 +133,12 @@ run with a newer pending run; it is not a FIFO release queue.
 The verified development publisher selects a complete current-source main CI run
 (including all native and image gates), retains the three exact OCI archives and
 seven SDK execution witnesses, and checks correlated source/binary/image hashes.
+Completion of either push CI or the explicitly dispatched `ci-manual.yml` full
+CI workflow can start verified publication. Both require the merged source PR's
+`RC:` title and enabled automation; publication independently verifies the exact
+source and every required CI job. Other manually dispatched workflows do not
+qualify. The manual CI workflow remains `workflow_dispatch` only; publication
+consumes its completed evidence and never starts it automatically.
 The exported manifests are imported before qualification so the tested bytes are
 the same bytes later promoted with `skopeo copy --preserve-digests`. All three
 isolated images require producing-gate vulnerability scans and CycloneDX SBOMs.
