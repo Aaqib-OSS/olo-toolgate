@@ -34,6 +34,9 @@ qualification, then preparation, attestations and publication. It never dispatch
 another CI workflow and does not depend on a separate completion-triggered
 publisher. Publication requires completed successful gates and artifacts from this
 exact run, compiled from the selected SHA with its single allocated version.
+Gate verification uses GitHub job display names, including
+`Build and qualify publication images / verify`. A missing, unfinished or failed
+gate blocks publication; the error lists the gates lacking successful completion.
 
 The shared `development-release.yml` body is reusable only and is called within
 this run. No push, schedule or `workflow_run` event can launch it independently.

@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import yaml
+
 from tools.release import development, development_source
 
 
@@ -52,7 +54,11 @@ class SameRunReleaseTests(unittest.TestCase):
         self.source='a'*40
         self.workflow=dict(head_sha=self.controller,event='workflow_dispatch',
                            path='.github/workflows/manual-development-release.yml')
-        required=['preflight / metadata','foundation / check','native / public-bundle','build / verify']
+        workflow=yaml.safe_load((Path(__file__).resolve().parents[2]/
+            '.github/workflows/manual-development-release.yml').read_text(encoding='utf-8'))
+        image_job=workflow['jobs']['build']
+        self.image_gate=image_job.get('name','build')+' / verify'
+        required=['preflight / metadata','foundation / check','native / public-bundle',self.image_gate]
         platforms=['x86_64-unknown-linux-gnu','aarch64-unknown-linux-gnu','x86_64-pc-windows-msvc',
                    'aarch64-pc-windows-msvc','x86_64-apple-darwin','aarch64-apple-darwin']
         self.jobs=[dict(name=name,status='completed',conclusion='success') for name in
@@ -84,3 +90,14 @@ class SameRunReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'six same-run'): self.select()
         self.jobs=copy.deepcopy(good);self.jobs[-1]['name']=self.jobs[-2]['name']
         with self.assertRaisesRegex(ValueError,'six same-run'): self.select()
+
+    def test_image_gate_must_use_github_display_name_and_complete_successfully(self):
+        good=copy.deepcopy(self.jobs)
+        image=next(job for job in self.jobs if job['name']==self.image_gate)
+        for status,conclusion in [('completed','failure'),('completed','skipped'),('in_progress',None)]:
+            with self.subTest(status=status,conclusion=conclusion):
+                image.update(status=status,conclusion=conclusion)
+                with self.assertRaisesRegex(ValueError,self.image_gate):self.select()
+        self.jobs=good
+        next(job for job in self.jobs if job['name']==self.image_gate)['name']='build / verify'
+        with self.assertRaisesRegex(ValueError,self.image_gate):self.select()

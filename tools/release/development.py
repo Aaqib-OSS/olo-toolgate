@@ -126,10 +126,12 @@ def same_run(repo, source_sha, controller_sha, run_id):
             or workflow.get('path') != '.github/workflows/manual-development-release.yml'):
         raise ValueError('Only the selected manual release controller may publish this run')
     jobs = api(f'repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100')['jobs']
-    required = {'preflight / metadata','foundation / check','native / public-bundle','build / verify'}
+    required = {'preflight / metadata','foundation / check','native / public-bundle',
+                'Build and qualify publication images / verify'}
     passed = {job['name'] for job in jobs if job.get('status') == 'completed' and job.get('conclusion') == 'success'}
     if not required <= passed:
-        raise ValueError('Every same-run release gate must pass before publication')
+        raise ValueError('Every same-run release gate must pass before publication; missing successful gates: '
+                         + ', '.join(sorted(required - passed)))
     targets = {'x86_64-unknown-linux-gnu','aarch64-unknown-linux-gnu','x86_64-pc-windows-msvc',
                'aarch64-pc-windows-msvc','x86_64-apple-darwin','aarch64-apple-darwin'}
     native = [job for job in jobs if job['name'].startswith('native / native (')]
