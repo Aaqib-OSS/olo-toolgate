@@ -35,8 +35,8 @@ jobs:
         scope: '@olo-labs'
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
-        name: manual-development-libraries
-        path: build/manual-development/assets
+        name: verified-release-packages
+        path: build/development
     - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
       with:
         artifact-ids: ${{ inputs.selection_artifact_id }}
@@ -46,4 +46,7 @@ jobs:
       env:
         NODE_AUTH_TOKEN: ${{ github.token }}
         GH_TOKEN: ${{ github.token }}
-      run: python tools/release/manual_development.py publish-typescript
+      run: |
+        mkdir -p build/manual-development/assets
+        cp build/development/assets/* build/manual-development/assets/
+        python tools/release/manual_development.py publish-typescript

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tarfile
 import time
 from urllib.parse import urlsplit
 
@@ -111,6 +112,33 @@ def unified_run(repo, sha, run_id):
     return dict.fromkeys(WORKFLOWS,int(run_id))
 
 
+def same_run(repo, source_sha, controller_sha, run_id):
+    """Only completed gates in this manual release may supply publication bytes."""
+    if str(run_id) != os.environ['GITHUB_RUN_ID']:
+        raise ValueError('Manual release must consume its own producing run')
+    from tools.release import development_source
+    info = development_source.load()
+    development_source.verify(info)
+    if info['commit'] != source_sha:
+        raise ValueError('Selected source differs from publication source')
+    workflow = api(f'repos/{repo}/actions/runs/{run_id}')
+    if (workflow.get('head_sha') != controller_sha or workflow.get('event') != 'workflow_dispatch'
+            or workflow.get('path') != '.github/workflows/manual-development-release.yml'):
+        raise ValueError('Only the selected manual release controller may publish this run')
+    jobs = api(f'repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100')['jobs']
+    required = {'preflight / metadata','foundation / check','native / public-bundle','build / verify'}
+    passed = {job['name'] for job in jobs if job.get('status') == 'completed' and job.get('conclusion') == 'success'}
+    if not required <= passed:
+        raise ValueError('Every same-run release gate must pass before publication')
+    targets = {'x86_64-unknown-linux-gnu','aarch64-unknown-linux-gnu','x86_64-pc-windows-msvc',
+               'aarch64-pc-windows-msvc','x86_64-apple-darwin','aarch64-apple-darwin'}
+    native = [job for job in jobs if job['name'].startswith('native / native (')]
+    if (len(native) != 6 or any(job['name'] not in passed for job in native)
+            or any(not any(target in job['name'] for job in native) for target in targets)):
+        raise ValueError('All six same-run native platforms must pass')
+    return dict.fromkeys(WORKFLOWS, int(run_id))
+
+
 def prepare_development_java_assets(version):
     """Copy the checked Java distribution without changing versions or invoking Gradle."""
     from tools.release.tagged import verified_files
@@ -124,12 +152,46 @@ def prepare_development_java_assets(version):
     return version
 
 
-def prepare(run_id=None):
-    repo,sha,_=coordinates()
+def prepare_development_chart(version, namespace):
+    """Set the image registry in the checked chart using controller-owned tooling."""
+    archive=OUTPUT/'assets'/('olo-toolgate-'+version+'.tgz')
+    chart=OUTPUT/'chart'
+    chart.mkdir()
+    with tarfile.open(archive) as source:
+        names=set()
+        for member in source.getmembers():
+            path=Path(member.name)
+            if (path.is_absolute() or '..' in path.parts or '\\' in member.name
+                    or not path.parts or path.parts[0]!='olo-toolgate' or member.name in names
+                    or not (member.isdir() or member.isfile())):
+                raise ValueError('Unsafe Helm release chart input')
+            names.add(member.name)
+            if member.isdir():continue
+            target=chart/path
+            target.parent.mkdir(parents=True,exist_ok=True)
+            with target.open('xb') as stream:shutil.copyfileobj(source.extractfile(member),stream)
+    values=chart/'olo-toolgate/values.yaml'
+    text,count=re.subn(r'(?m)^  imageRegistry:.*$', '  imageRegistry: '+json.dumps(namespace), values.read_text(),count=1)
+    if count!=1:raise ValueError('The checked Helm chart must declare its image registry')
+    values.write_text(text)
+    run('docker','run','--rm','-v',str(OUTPUT.resolve())+':/work','-w','/work','alpine/helm:3.17.3',
+        'package','chart/olo-toolgate','--destination','assets')
+
+
+def prepare(run_id=None, same_release=False):
+    repo,sha,namespace=coordinates()
     if run('git','rev-parse','HEAD',capture=True).stdout.strip()!=sha:raise ValueError('Checkout SHA mismatch')
     tagged=os.environ.get('GITHUB_REF','').startswith('refs/tags/')
     if tagged and run_id is None:raise ValueError('Tagged publication requires a single verified CI run')
-    selected=unified_run(repo,sha,run_id) if run_id is not None else {}
+    selection = {}
+    controller_sha = sha
+    if same_release:
+        from tools.release import development_source
+        selection = development_source.load()
+        sha = selection['commit']
+        selected = same_run(repo, sha, controller_sha, run_id)
+    else:
+        selected=unified_run(repo,sha,run_id) if run_id is not None else {}
     deadline=time.monotonic()+1800
     while run_id is None:
         selected={}
@@ -190,15 +252,29 @@ def prepare(run_id=None):
         if path.is_file() and path.name != 'SHA256SUMS': shutil.copyfile(path, assets/path.name)
     from tools.release import isolated_images
     isolated_images.collect(run,repo,selected['foundation'],OUTPUT,OUTPUT/'foundation',sha,version)
+    if same_release:prepare_development_chart(version,namespace)
     materials={path.relative_to(OUTPUT).as_posix():digest(path) for path in sorted(OUTPUT.rglob('*'))
                if path.is_file() and (path.is_relative_to(assets) or path.name in ('image.tar','promotion.json')
                                      or path.name.endswith('.oci.tar'))}
     material_digest=hashlib.sha256(json.dumps(materials,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     (OUTPUT/'MAVEN_VERSION').write_text(version+'\n')
-    (assets/'development-release.json').write_text(json.dumps({'schemaVersion':1,'version':version,'sourceCommit':sha,'commit':sha,'ciRuns':selected,'materialDigest':material_digest,
+    (assets/'development-release.json').write_text(json.dumps({**selection,'schemaVersion':1,'version':version,'sourceCommit':sha,'commit':sha,'ciRuns':selected,'materialDigest':material_digest,
+        'publisherCommit':controller_sha,'publisherRef':os.environ['GITHUB_REF'],'verification':'passed','tests':'passed',
         'mavenVersion':version,'javaAssetVersion':java_version,'binaryVersion':manifest['version'],'releaseTag':'v'+version,
         'dockerTag':version},indent=2)+'\n')
     # Keep the producing gate's versioned notes and package bytes unchanged.
+
+
+def publication_source(metadata, controller_sha):
+    from tools.release import development_source
+    selected=development_source.load()
+    development_source.verify(selected)
+    fields=('commit','sourceCommit','sourceBranch','version','runId','runAttempt','branchKey')
+    if (any(metadata.get(field)!=selected[field] for field in fields)
+            or metadata.get('publisherCommit')!=controller_sha
+            or metadata.get('verification')!='passed' or metadata.get('tests')!='passed'):
+        raise ValueError('Publication identity differs from the immutable same-run source selection')
+    return selected['commit']
 
 
 def publish():
@@ -208,7 +284,7 @@ def publish():
         return
     repo,sha,namespace=coordinates();assets=OUTPUT/'assets'
     metadata=json.loads((assets/'development-release.json').read_text())
-    if metadata['commit']!=sha:raise ValueError('Prepared SHA mismatch')
+    sha=publication_source(metadata,sha)
     from tools.release import github_release
     existing=github_release.release(run,repo,metadata['releaseTag'])
     if existing:
@@ -225,7 +301,15 @@ def publish():
     from tools.release import isolated_images
     isolated = isolated_images.verify(OUTPUT/'isolated',sha,metadata['version'])
     images=isolated_images.publish(OUTPUT/'isolated',sha,metadata['version'],namespace)
-    images.update(image_publication.publish(run,repo,sha,namespace,IMAGES,metadata['dockerTag'],prepare=prepare_image))
+    images.update(image_publication.publish(run,repo,sha,namespace,IMAGES,metadata['dockerTag'],prepare=prepare_image,
+        source_branch=metadata['sourceBranch'],branch_alias='dev-'+metadata['branchKey']))
+    owner=repo.split('/')[0].lower()
+    run('docker','run','--rm','--env','GH_TOKEN','--env','GITHUB_ACTOR',
+        '--env','HELM_OWNER='+owner,'--env','HELM_VERSION='+metadata['version'],
+        '-v',str(OUTPUT.resolve())+':/work','-w','/work','--entrypoint','sh','alpine/helm:3.17.3','-c',
+        'printf %s "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin && '
+        'helm push "assets/olo-toolgate-${HELM_VERSION}.tgz" "oci://ghcr.io/${HELM_OWNER}/charts"')
+    metadata['helm']='oci://ghcr.io/'+owner+'/charts/olo-toolgate:'+metadata['version']
     metadata['images']=images
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as output:
@@ -238,7 +322,7 @@ def publish():
     compatibility=assets/'compatibility.json'
     distribution=json.loads(compatibility.read_text())
     distribution.update(gatewayImage=images['gateway'],controlImage=images['control'],quickstartImage=images['quickstart'],
-                        securedDeviceImage=images['secured_device'],isolatedJava=metadata['isolatedJava'])
+                        securedDeviceImage=images['secured_device'],isolatedJava=metadata['isolatedJava'],helmOci=metadata['helm'])
     compatibility.write_text(json.dumps(distribution,indent=2)+'\n')
     for name,relative in [('demo3-producer-conformance.json','sandbox/conformance.json'),
                           ('demo3-producer-deployment.json','deployment/conformance.json'),
@@ -260,15 +344,15 @@ def publish():
 def finalize_development():
     repo,sha,_=coordinates()
     metadata=json.loads((OUTPUT/'assets/development-release.json').read_text())
-    if metadata['commit']!=sha:raise ValueError('Prepared SHA mismatch')
+    sha=publication_source(metadata,sha)
     from tools.release import github_release
     github_release.publish(run,repo,metadata['releaseTag'],sha,OUTPUT/'assets',
                            'ToolGate development '+sha[:12],OUTPUT/'notes.md')
 
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('operation',choices=('prepare','publish','publish-maven','finalize','finalize-development','validate-maven'));parser.add_argument('--run-id',type=int);args=parser.parse_args()
-    if args.operation=='prepare':prepare(args.run_id)
+    parser=argparse.ArgumentParser();parser.add_argument('operation',choices=('prepare','publish','publish-maven','finalize','finalize-development','validate-maven'));parser.add_argument('--run-id',type=int);parser.add_argument('--same-release',action='store_true');args=parser.parse_args()
+    if args.operation=='prepare':prepare(args.run_id,args.same_release)
     else:
         if args.run_id is not None:parser.error('--run-id applies only to prepare')
         if args.operation=='publish':publish()

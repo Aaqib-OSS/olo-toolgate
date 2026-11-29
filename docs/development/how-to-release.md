@@ -240,6 +240,11 @@ tag; the `dev`, `alpha`, `beta`, `rc` or stable `latest` npm alias advances only
 moves backwards. Container `dev`/`latest` aliases are not changed. GitHub stable releases
 also leave the repository's `latest` selection unchanged.
 
+The product pipeline attaches core image provenance to GHCR. The development
+publisher records its Docker Hub image digest attestations in GitHub alongside
+the attested release checksums. Both complete their required attestations before
+making the corresponding GitHub release public.
+
 `build-manifest.json` records the pinned release source commit, original build run and trusted
 release workflow commit. Attestations identify the controller workflow; this manifest binds
 its artifacts to the pinned source tree from that release line. `registry-publication.json` records
@@ -272,3 +277,17 @@ in ordinary PRs.
 
 For manual development artifacts, use [development releases](development-releases.md).
 For current boundaries, see [production and security status](../../README.md#production-and-security-status).
+
+## Coherent isolated runtime assets
+
+`build-release.yml` collects the managed Tool Host, JVM worker and invocation
+broker OCI archives only after its foundation isolation and image scan gates
+pass. The same run publishes those exact manifests, attests all three image
+digests, and includes `demo3-runtime.json`, matching SDK packages and SBOMs in
+the final checksummed and attested release assets. Finalization follows those
+attestations. Build-only mode retains the capsule without publishing it.
+
+Development snapshots follow the same qualification requirement inside
+`manual-development-release.yml`; neither release path depends on a separate
+CI-completion publisher. Marketplace pins an exact coherent released version
+and still qualifies its own destination runtime before exposing Demo 3.

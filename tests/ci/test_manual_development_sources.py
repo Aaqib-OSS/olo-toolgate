@@ -176,8 +176,7 @@ class ManualSourceTests(unittest.TestCase):
         self.assertEqual(source_step['env']['SOURCE_COMMIT'],'latest')
         self.assertEqual(source_step['env']['SOURCE_BRANCH'],'${{ inputs.source_branch }}')
         image_condition=workflow('release-images')['jobs']['publish']['if']
-        self.assertIn("inputs.manual && github.event_name == 'workflow_dispatch'",image_condition)
-        self.assertIn("!inputs.manual && (github.ref == 'refs/heads/main'",image_condition)
+        self.assertEqual(image_condition,"github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')")
         self.assertEqual(workflow('release-typescript')['jobs']['publish']['if'],
                          "github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')")
         self.assertNotIn('secrets', manual_flow['jobs']['native'])

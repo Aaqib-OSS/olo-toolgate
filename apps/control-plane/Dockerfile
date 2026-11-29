@@ -45,7 +45,12 @@ FROM ${ADMIN_UI_SOURCE} AS console
 FROM eclipse-temurin:21-jdk-noble@sha256:70898f0f893a6b772a0f29834d8b022e3ac20b6a0c33a922973cf66342ef56be AS build
 WORKDIR /workspace
 # Patch APT before other installs; zero retries mitigates CVE-2026-109518 during bootstrap.
-RUN apt-get -o Acquire::Retries=0 update && \
+RUN test -s /etc/ssl/certs/ca-certificates.crt && \
+    sed -i -e 's@http://@https://@g' \
+      -e 's@https://archive.ubuntu.com@https://azure.archive.ubuntu.com@g' \
+      -e 's@https://security.ubuntu.com@https://azure.archive.ubuntu.com@g' \
+      /etc/apt/sources.list.d/ubuntu.sources && \
+    apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=0 update && \
     apt-get -o Acquire::Retries=0 install -y --no-install-recommends --only-upgrade apt libapt-pkg6.0t64 && \
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' apt)" ge 2.8.4ubuntu0.1 && \
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libapt-pkg6.0t64)" ge 2.8.4ubuntu0.1 && \
@@ -87,7 +92,12 @@ LABEL org.opencontainers.image.title="OLO ToolGate Control Plane" \
       org.opencontainers.image.revision=$REVISION
 # Control and its composed images inherit fixes absent from the pinned base.
 # Disable retries until APT itself is patched (CVE-2026-109518).
-RUN apt-get -o Acquire::Retries=0 update && \
+RUN test -s /etc/ssl/certs/ca-certificates.crt && \
+    sed -i -e 's@http://@https://@g' \
+      -e 's@https://archive.ubuntu.com@https://azure.archive.ubuntu.com@g' \
+      -e 's@https://security.ubuntu.com@https://azure.archive.ubuntu.com@g' \
+      /etc/apt/sources.list.d/ubuntu.sources && \
+    apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=0 update && \
     apt-get -o Acquire::Retries=0 install -y --no-install-recommends --only-upgrade apt libapt-pkg6.0t64 libbrotli1 && \
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' apt)" ge 2.8.4ubuntu0.1 && \
     dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libapt-pkg6.0t64)" ge 2.8.4ubuntu0.1 && \

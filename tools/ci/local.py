@@ -71,10 +71,9 @@ POLICY = {
     'release-images.publish': 'publication',
     'release-maven.publish': 'publication',
     'release-typescript.publish': 'publication',
-    'development-release.select': 'publication',
     'development-release.prepare': 'publication',
     'development-release.publish': 'publication',
-    'development-release.publish-marketplace': 'publication',
+    'development-release.publish-typescript': 'publication',
     'manual-development-release.native': 'native',
     'manual-development-release.select': 'publication',
     'manual-development-release.prepare': 'artifacts',
@@ -228,6 +227,10 @@ def replay_body(key, document, job):
         if body.get('env', {}).get('TOOLGATE_BUILD') == "${{ inputs.build_number || 'local' }}":
             body['env']['TOOLGATE_BUILD'] = 'local'
         # A local foundation replay always validates the current checkout.
+        overlay = dict(uses='actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093',
+                       **{'if':'${{ inputs.development_source }}',
+                          'with':dict(name='manual-development-source',path='.')})
+        body['steps']=[step for step in body.get('steps',[]) if step != overlay]
         for step in body.get('steps', []):
             if step.get('uses', '').startswith('actions/checkout@'):
                 if step.get('with', {}).get('ref') == '${{ inputs.source_sha || github.sha }}':

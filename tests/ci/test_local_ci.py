@@ -59,10 +59,10 @@ class LocalCiTests(unittest.TestCase):
     def test_yaml_changes_flow_into_replay_without_mutating_source(self):
         source = self.workflows['foundation']['jobs']['scans']
         source['needs'] = 'preflight-fixture'
-        source['steps'][1]['run'] = 'python3 tools/ci/select_java.py --fixture-change'
+        next(step for step in source['steps'] if 'run' in step)['run'] = 'python3 tools/ci/select_java.py --fixture-change'
         source['steps'].append({'name': 'New gate', 'run': 'python tools/new_gate.py'})
         body = local.replay_document('foundation.scans', self.workflows)['jobs']['replay']
-        expected=copy.deepcopy(source['steps'])
+        expected=copy.deepcopy([step for step in source['steps'] if step.get('with',{}).get('name') != 'manual-development-source'])
         for step in expected:
             if step.get('name') == 'Derive build versions from version.json':
                 del step['env']
@@ -173,8 +173,17 @@ class LocalCiTests(unittest.TestCase):
                 self.assertNotIn('pull_request', self.workflows[name]['on'])
         self.assertNotIn('release-foundation', self.workflows)
         self.assertEqual(self.workflows['ci']['on']['push'], {'branches': ['**']})
-        self.assertEqual(set(self.workflows['development-release']['on']), {'workflow_dispatch','workflow_run'})
+        self.assertEqual(set(self.workflows['development-release']['on']), {'workflow_call'})
         self.assertEqual(set(self.workflows['manual-development-release']['on']), {'workflow_dispatch'})
+
+    def test_local_foundation_checks_checkout_without_consuming_a_hosted_overlay(self):
+        document=self.workflows['foundation']
+        body=local.replay_body('foundation.python',document,document['jobs']['python'])
+        self.assertFalse(any(s.get('with',{}).get('name')=='manual-development-source' for s in body['steps']))
+        altered=copy.deepcopy(document['jobs']['python'])
+        step=next(s for s in altered['steps'] if s.get('with',{}).get('name')=='manual-development-source')
+        step['with']['name']='unreviewed-source'
+        with self.assertRaisesRegex(ValueError,'conditional steps'): local.validate_replay('foundation.python',document,altered)
 
     def test_loader_accepts_yaml_extension_and_all_on_forms(self):
         with tempfile.TemporaryDirectory() as temp:

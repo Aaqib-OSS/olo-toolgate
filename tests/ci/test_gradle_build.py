@@ -159,5 +159,22 @@ class GradleBuildTests(unittest.TestCase):
                 self.assertIn('-I', command)
                 self.assertEqual('tools/ci/sdk-isolation.init.gradle', command[command.index('-I') + 1])
 
+    def test_example_sdk_bootstraps_use_dependency_only_recovery_and_retain_logs(self):
+        import yaml
+        paths=set()
+        for script in ('tool-sdk/java-sdk/e2e/run.sh','examples/run-java-examples.sh'):
+            text=(runner.ROOT/script).read_text()
+            bootstrap=next(line for line in text.splitlines() if ':publishJavaSdkLocally' in line)
+            self.assertIn('python3 tools/ci/gradle_build.py --log-directory ',bootstrap)
+            path=bootstrap.split('--log-directory ',1)[1].split(' -- ',1)[0]
+            paths.add(path)
+            self.assertNotIn(' test ',bootstrap)
+            self.assertIn(' && cargo build ',bootstrap)
+        self.assertEqual(paths,{'build/ci/gradle/java-sdk-bootstrap','build/ci/gradle/java-examples-bootstrap'})
+        steps=yaml.safe_load((runner.ROOT/'.github/workflows/foundation.yml').read_text())['jobs']['examples']['steps']
+        diagnostics=next(step for step in steps if step.get('with',{}).get('name')=='foundation-java-bootstrap-diagnostics')
+        self.assertEqual(diagnostics['if'],'always()')
+        self.assertEqual(set(diagnostics['with']['path'].splitlines()),{p+'/' for p in paths})
+
 
 if __name__=='__main__':unittest.main()

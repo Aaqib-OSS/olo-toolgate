@@ -7,7 +7,10 @@ The Control base build patches APT and libapt-pkg to at least Ubuntu Noble
 Ubuntu base and applies the same fix separately. Initial APT operations
 disable download retries while installing the fix for
 [CVE-2026-109518](https://ubuntu.com/security/CVE-2026-109518).
-Image builds reject an older package candidate; the HIGH/CRITICAL vulnerability
+Archive and security package indexes use the HTTPS Ubuntu Azure mirror;
+Ubuntu Ports retains its HTTPS endpoint. Repository signing keys and configured
+release suites are unchanged. Refreshes fail on any index-fetch error; stale
+indexes cannot satisfy the patched-package check. Image builds reject an older package candidate; the HIGH/CRITICAL vulnerability
 scan remains required before release. Rebuild matching images for patched packages.
 Runtime verification waits for each Tool Host's first durable check-in within
 the existing readiness budget; enrollment/profile readiness alone is insufficient.

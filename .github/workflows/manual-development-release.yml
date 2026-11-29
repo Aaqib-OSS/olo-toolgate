@@ -1,6 +1,6 @@
 # Copyright 2026 OLO Labs
 # SPDX-License-Identifier: Apache-2.0
-name: Manual development release (build and publish only)
+name: Manual development release (qualify and publish)
 permissions:
   contents: read
   pull-requests: read
@@ -76,52 +76,54 @@ jobs:
         name: manual-development-source
         path: build/manual-development/overlay/
         if-no-files-found: error
+  preflight:
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
+    uses: ./.github/workflows/preflight.yml
+    with:
+      shared_checks: true
+  foundation:
+    needs: [select, prepare, preflight]
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
+    uses: ./.github/workflows/foundation.yml
+    with:
+      source_sha: ${{ needs.select.outputs.source_sha }}
+      build_number: ${{ needs.select.outputs.build_number }}
+      development_source: true
   native:
-    needs: [select, prepare]
+    needs: [select, prepare, preflight]
     if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
     uses: ./.github/workflows/client.yml
     with:
       source_sha: ${{ needs.select.outputs.source_sha }}
       build_number: ${{ needs.select.outputs.build_number }}
       development_source: true
-      run_tests: false
+      run_tests: true
       shared_checks: true
   build:
-    name: Build publication artifacts
-    needs: [select, native]
+    name: Build and qualify publication images
+    needs: [select, foundation, native]
     if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
     uses: ./.github/workflows/images.yml
-    secrets: inherit
     with:
       source_sha: ${{ needs.select.outputs.source_sha }}
       development_source: true
-      run_tests: false
+      run_tests: true
   publish:
-    name: Publish images, Helm and GitHub release
-    needs: [select, build]
+    name: Publish coherent release from this run
+    needs: [select, preflight, foundation, native, build]
     if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
-    uses: ./.github/workflows/release-images.yml
+    uses: ./.github/workflows/development-release.yml
     secrets: inherit
     with:
-      manual: true
       selection_artifact_id: ${{ needs.select.outputs.selection_artifact_id }}
     permissions:
       actions: read
       contents: write
+      pull-requests: read
       packages: write
       id-token: write
       attestations: write
-  publish-typescript:
-    name: Publish TypeScript library
-    needs: [select, build]
-    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
-    uses: ./.github/workflows/release-typescript.yml
-    with:
-      selection_artifact_id: ${{ needs.select.outputs.selection_artifact_id }}
-    permissions:
-      actions: read
-      contents: read
-      packages: write
 # Maven publication is disconnected pending the release-only pipeline.
 # The reusable implementation remains in release-maven.yml.
 'on':
