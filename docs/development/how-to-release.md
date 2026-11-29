@@ -272,3 +272,17 @@ in ordinary PRs.
 
 For manual development artifacts, use [development releases](development-releases.md).
 For current boundaries, see [production and security status](../../README.md#production-and-security-status).
+
+## Coherent isolated runtime assets
+
+`build-release.yml` collects the managed Tool Host, JVM worker and invocation
+broker OCI archives only after its foundation isolation and image scan gates
+pass. The same run publishes those exact manifests, attests all three image
+digests, and includes `demo3-runtime.json`, matching SDK packages and SBOMs in
+the final checksummed and attested release assets. Finalization follows those
+attestations. Build-only mode retains the capsule without publishing it.
+
+Development snapshots follow the same qualification requirement inside
+`manual-development-release.yml`; neither release path depends on a separate
+CI-completion publisher. Marketplace pins an exact coherent released version
+and still qualifies its own destination runtime before exposing Demo 3.

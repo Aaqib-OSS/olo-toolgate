@@ -1,7 +1,7 @@
 # Development releases
 
 Development packages are published only through **Manual development release
-(build and publish only)**. Main CI runs validation and does not publish development
+(qualify and publish)**. Main CI runs validation and does not publish development
 images, packages or GitHub releases. Product Beta/RC/stable releases use the
 separate [two-job release guide](how-to-release.md).
 
@@ -28,14 +28,19 @@ gh workflow run manual-development-release.yml --ref feature/my-change -f source
 gh workflow run manual-development-release.yml --ref main -f source_branch=release/2.x
 ```
 
-The workflow builds and publishes without CI admission, lint, tests, smoke tests,
-security scans or installer signing. Compilation, package integrity checks and
-source/version checks still apply. Use it for development evaluation; product
-releases retain their full validation and provenance gates.
+The manually started run owns selection, source stamping, preflight, foundation,
+six tested native platforms, tested/scanned core images and isolated runtime
+qualification, then preparation, attestations and publication. It never dispatches
+another CI workflow and does not depend on a separate completion-triggered
+publisher. Publication requires completed successful gates and artifacts from this
+exact run, compiled from the selected SHA with its single allocated version.
 
-The container/library build step compiles the ToolGate CLI and sets `TOOLGATE_CLI`
-to its absolute workspace path for that step. Bot and Java example packaging
-inherit this build-only setting; no repository variable or secret is required.
+The shared `development-release.yml` body is reusable only and is called within
+this run. No push, schedule or `workflow_run` event can launch it independently.
+The source builders have no publishing credentials; the trusted controller
+consumes prepared bytes and the immutable source-selection artifact. Missing
+runtime images, seven SDK witnesses, scans, SBOMs or core/native gates stop release
+publication. The GitHub release remains draft until provenance succeeds.
 
 ## One version and isolated aliases
 
@@ -97,24 +102,25 @@ Download the chosen `.olo` from that release's **Assets**, then follow the
 
 Maven registry publication remains disconnected for development runs. Java JARs
 and POM are included as release assets. Windows ZIPs remain internal installer
-inputs. Development metadata explicitly records `verification: not-run` and
-`tests: not-run`.
+inputs. Published development metadata records `verification: passed` and
+`tests: passed` only after every required same-run gate succeeds. The initial
+source selection records no execution result.
 
-The build prepares the starter JVM OCI candidate before packaging and passes
-its verified manifest digest to the bot/tool builders. The attached archive is
-the matching build input, not managed Tool Host or worker/broker registry
-publication. Linux containment and published-artifact execution acceptance
-remain required before treating the starters as qualified to run.
+The build prepares and qualifies the exact starter JVM worker, separated broker
+and managed Tool Host publication candidate. All three immutable registry images,
+seven matching SDK packages and `demo3-runtime.json` are required outputs. Runtime
+image construction and producer isolation evidence do not qualify a destination
+kernel or establish Marketplace Gateway/MCP acceptance.
 
 Use the existing `development-release` environment with `DOCKERHUB_USERNAME` and
 `DOCKERHUB_TOKEN`. Optional repository variable `DOCKERHUB_NAMESPACE` overrides the
-username. The token needs push access to all six image repositories. GitHub
+username. The token needs push access to the six core and three isolated image repositories. GitHub
 Packages and OCI use the workflow token's Packages write permission; existing
 package access and environment protection rules apply.
 
 Selection runs separately from source preparation. Native/container builders
 receive the pinned source and stamped files without publishing tokens. Publishing
-jobs execute helpers from the controller commit on main, compare built metadata
+jobs execute helpers from the pinned controller commit, compare built metadata
 to the original selection artifact pinned by its immutable artifact ID, and publish downloaded packages without
 executing selected source code. Core and TypeScript publishers run independently
 after the build; failure of one does not skip the other.
@@ -133,12 +139,11 @@ run with a newer pending run; it is not a FIFO release queue.
 The verified development publisher selects a complete current-source main CI run
 (including all native and image gates), retains the three exact OCI archives and
 seven SDK execution witnesses, and checks correlated source/binary/image hashes.
-Completion of either push CI or the explicitly dispatched `ci-manual.yml` full
-CI workflow can start verified publication. Both require the merged source PR's
-`RC:` title and enabled automation; publication independently verifies the exact
-source and every required CI job. Other manually dispatched workflows do not
-qualify. The manual CI workflow remains `workflow_dispatch` only; publication
-consumes its completed evidence and never starts it automatically.
+Both `manual-development-release.yml` and `build-release.yml` own runtime
+qualification and publication inside their manually requested runs. The product
+release pipeline retains its build-only and build-and-publish choices; a published
+product release includes the same runtime capsule, image provenance and coherent
+snapshot. CI workflows validate source and never initiate development publication.
 The exported manifests are imported before qualification so the tested bytes are
 the same bytes later promoted with `skopeo copy --preserve-digests`. All three
 isolated images require producing-gate vulnerability scans and CycloneDX SBOMs.

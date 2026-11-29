@@ -145,10 +145,9 @@ class AdmissionTests(unittest.TestCase):
         root=Path(__file__).resolve().parents[2]
         document=yaml.safe_load((root/'.github/workflows/development-release.yml').read_text())
         events=document.get('on',document.get(True,{}))
-        self.assertEqual(set(events),{'workflow_dispatch','workflow_run'})
-        self.assertEqual(events['workflow_run']['branches'],['main'])
-        self.assertIn("github.ref == 'refs/heads/main'",document['jobs']['publish']['if'])
-        self.assertIn("startsWith(github.ref, 'refs/tags/v')",document['jobs']['publish']['if'])
+        self.assertEqual(set(events),{'workflow_call'})
+        self.assertNotIn('admission',document['jobs'])
+        self.assertIn("github.event_name == 'workflow_dispatch'",document['jobs']['publish']['if'])
         pipeline=yaml.safe_load((root/'.github/workflows/ci.yml').read_text())
         self.assertNotIn('main_only',pipeline['jobs']['admission'].get('with',{}))
         self.assertNotIn('release',pipeline['jobs'])
@@ -201,31 +200,18 @@ class AdmissionTests(unittest.TestCase):
             self.assertEqual(self.run_admission('false',{'after':MERGE_SHA},'push'),'allow=false\n')
         lookup.assert_not_called()
 
-    def test_manual_development_release_has_no_test_or_ci_dependencies(self):
+    def test_manual_release_qualifies_and_publishes_inside_its_own_run(self):
         root=Path(__file__).resolve().parents[2]
-        document=yaml.safe_load((root/'.github/workflows/manual-development-release.yml').read_text(encoding='utf-8'))
-        self.assertEqual(set(document['jobs']),{'select','prepare','native','build','publish','publish-typescript'})
-        self.assertEqual(document['jobs']['native']['needs'],['select','prepare'])
-        self.assertEqual(document['jobs']['native']['uses'],'./.github/workflows/client.yml')
-        self.assertIs(document['jobs']['native']['with']['run_tests'],False)
-        self.assertEqual(document['jobs']['build']['uses'],'./.github/workflows/images.yml')
-        self.assertIs(document['jobs']['build']['with']['run_tests'],False)
-        self.assertEqual(document['jobs']['build']['needs'],['select','native'])
-        for name,job in document['jobs'].items():
-            if name.startswith('publish'):
-                self.assertEqual(job['needs'],['select','build'])
-        # Reusable build jobs explicitly disable every test/smoke step for manual runs.
-        for name in ('client','images'):
-            shared=yaml.safe_load((root/'.github/workflows'/f'{name}.yml').read_text())
-            for job in shared['jobs'].values():
-                for step in job['steps']:
-                    command=step.get('run','')
-                    if any(check in command for check in ('cargo test','cargo clippy','cargo fmt','unittest','--smoke','service_smoke.py','installer_smoke.py','uninstall_test.ps1','runtime_check.py','check.py')):
-                        self.assertIn('inputs.run_tests',step.get('if',''))
-                        self.assertNotIn('!inputs.run_tests',step['if'])
-        script=(root/'tools/release/manual_development.py').read_text(encoding='utf-8')
-        self.assertIn("'--no-verify'",script)
-        self.assertNotIn('workflow_runs',script)
+        document=yaml.safe_load((root/'.github/workflows/manual-development-release.yml').read_text())
+        jobs=document['jobs']
+        self.assertEqual(set(jobs),{'select','prepare','preflight','foundation','native','build','publish'})
+        self.assertEqual(set(jobs['publish']['needs']),{'select','preflight','foundation','native','build'})
+        self.assertEqual(jobs['publish']['uses'],'./.github/workflows/development-release.yml')
+        self.assertEqual(jobs['foundation']['uses'],'./.github/workflows/foundation.yml')
+        for name in ('native','build'):
+            self.assertIs(jobs[name]['with']['run_tests'],True)
+        self.assertNotIn('admission',jobs)
+        self.assertEqual(set(document['on']),{'workflow_dispatch'})
 
     def test_disabled_and_non_rc_triggers_cannot_start_work(self):
         self.assertFalse(decision('RC: build', enabled=False)[0])

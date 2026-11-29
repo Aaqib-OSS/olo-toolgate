@@ -206,8 +206,11 @@ def npm_version_id(owner, version):
 
 
 def publish_typescript():
-    info = json.loads((ASSETS/'development-release.json').read_text(encoding='utf-8'))
+    published = json.loads((ASSETS/'development-release.json').read_text(encoding='utf-8'))
+    info = development_source.load()
     development_source.verify(info)
+    if any(published.get(key) != info[key] for key in ('version','commit','sourceBranch','runId','runAttempt')):
+        raise ValueError('Prepared TypeScript release differs from the immutable source selection')
     package = ASSETS/('olo-labs-toolgate-contracts-'+info['version']+'.tgz')
     with tarfile.open(package, 'r:gz') as archive:
         manifest = archive.extractfile('package/package.json')

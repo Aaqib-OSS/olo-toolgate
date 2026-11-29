@@ -1,0 +1,86 @@
+# Copyright 2026 OLO Labs; SPDX-License-Identifier: Apache-2.0
+import copy
+import os
+import io
+from pathlib import Path
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from tools.release import development, development_source
+
+
+class SameRunReleaseTests(unittest.TestCase):
+    def test_publisher_refuses_substituted_source_version_or_controller(self):
+        selected=dict(commit='a'*40,sourceCommit='a'*40,sourceBranch='feature/test',version='3.0.0-dev.test.1',
+                      runId='123',runAttempt='1',branchKey='test')
+        metadata=dict(**selected,publisherCommit='c'*40,verification='passed',tests='passed')
+        with patch.object(development_source,'load',return_value=selected),patch.object(development_source,'verify'):
+            self.assertEqual(development.publication_source(metadata,'c'*40),'a'*40)
+            for field in ('commit','sourceCommit','sourceBranch','version','runId','runAttempt','branchKey','publisherCommit','verification','tests'):
+                with self.subTest(field=field):
+                    with self.assertRaisesRegex(ValueError,'immutable same-run'):
+                        development.publication_source({**metadata,field:'substituted'},'c'*40)
+
+    def test_checked_chart_uses_the_publication_registry_without_executing_selected_code(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);(root/'assets').mkdir()
+            with tarfile.open(root/'assets/olo-toolgate-3.0.0-dev.1.tgz','w:gz') as archive:
+                raw=b'global:\n  imageRegistry: ghcr.io/olo-labs\n'
+                member=tarfile.TarInfo('olo-toolgate/values.yaml');member.size=len(raw)
+                archive.addfile(member,io.BytesIO(raw))
+            with patch.object(development,'OUTPUT',root),patch.object(development,'run') as execute:
+                development.prepare_development_chart('3.0.0-dev.1','ololab')
+            self.assertIn('imageRegistry: "ololab"',(root/'chart/olo-toolgate/values.yaml').read_text())
+            self.assertEqual(execute.call_count,1)
+            self.assertIn('alpine/helm:3.17.3',execute.call_args.args)
+
+    def test_chart_traversal_is_refused_before_registry_tooling(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);(root/'assets').mkdir()
+            with tarfile.open(root/'assets/olo-toolgate-3.0.0-dev.1.tgz','w:gz') as archive:
+                member=tarfile.TarInfo('olo-toolgate/../../escaped');member.size=1
+                archive.addfile(member,io.BytesIO(b'x'))
+            with patch.object(development,'OUTPUT',root),patch.object(development,'run') as execute:
+                with self.assertRaisesRegex(ValueError,'Unsafe Helm'): development.prepare_development_chart('3.0.0-dev.1','ololab')
+            execute.assert_not_called()
+            self.assertFalse((root/'escaped').exists())
+
+    def setUp(self):
+        self.controller='c'*40
+        self.source='a'*40
+        self.workflow=dict(head_sha=self.controller,event='workflow_dispatch',
+                           path='.github/workflows/manual-development-release.yml')
+        required=['preflight / metadata','foundation / check','native / public-bundle','build / verify']
+        platforms=['x86_64-unknown-linux-gnu','aarch64-unknown-linux-gnu','x86_64-pc-windows-msvc',
+                   'aarch64-pc-windows-msvc','x86_64-apple-darwin','aarch64-apple-darwin']
+        self.jobs=[dict(name=name,status='completed',conclusion='success') for name in
+                   required+['native / native (runner, '+target+', binary)' for target in platforms]]
+
+    def select(self, run_id=123):
+        with patch.dict(os.environ,GITHUB_RUN_ID='123'), \
+                patch.object(development_source,'load',return_value=dict(commit=self.source)), \
+                patch.object(development_source,'verify'), \
+                patch.object(development,'api',side_effect=[self.workflow,dict(jobs=self.jobs)]):
+            return development.same_run('olo-labs/olo-toolgate',self.source,self.controller,run_id)
+
+    def test_only_this_controllers_qualified_artifacts_are_selected(self):
+        self.assertEqual(set(self.select().values()),{123})
+        with self.assertRaisesRegex(ValueError,'own producing run'): self.select(124)
+        for field,value in [('head_sha','d'*40),('path','.github/workflows/ci-manual.yml'),('event','push')]:
+            with self.subTest(field=field):
+                original=self.workflow[field];self.workflow[field]=value
+                with self.assertRaisesRegex(ValueError,'manual release controller'): self.select()
+                self.workflow[field]=original
+
+    def test_failed_missing_or_foreign_platforms_stop_publication(self):
+        good=copy.deepcopy(self.jobs)
+        for index in (0,1,2,3,4):
+            with self.subTest(index=index):
+                self.jobs=copy.deepcopy(good);self.jobs[index]['conclusion']='failure'
+                with self.assertRaises(ValueError): self.select()
+        self.jobs=good[:-1]
+        with self.assertRaisesRegex(ValueError,'six same-run'): self.select()
+        self.jobs=copy.deepcopy(good);self.jobs[-1]['name']=self.jobs[-2]['name']
+        with self.assertRaisesRegex(ValueError,'six same-run'): self.select()

@@ -255,6 +255,21 @@ jobs:
         subject-name: ${{ steps.registries.outputs.langgraph_runtime_image }}
         subject-digest: ${{ steps.registries.outputs.langgraph_runtime_digest }}
         push-to-registry: true
+    - name: Attest managed Tool Host image
+      uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+      with:
+        subject-name: ${{ steps.registries.outputs.tool_host_image }}
+        subject-digest: ${{ steps.registries.outputs.tool_host_digest }}
+    - name: Attest JVM worker image
+      uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+      with:
+        subject-name: ${{ steps.registries.outputs.jvm_worker_image }}
+        subject-digest: ${{ steps.registries.outputs.jvm_worker_digest }}
+    - name: Attest separated invocation broker image
+      uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+      with:
+        subject-name: ${{ steps.registries.outputs.invocation_broker_image }}
+        subject-digest: ${{ steps.registries.outputs.invocation_broker_digest }}
     - name: Attest final release assets and registry receipt
       uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
       with:
