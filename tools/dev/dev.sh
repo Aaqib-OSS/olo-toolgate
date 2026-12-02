@@ -3,11 +3,5 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 
-cat <<'EOF'
-The make dev full-stack bootstrap is not implemented.
-
-For working source-build and startup commands, read:
-  docs/development/README.md
-
-Use GitHub issues to discuss contributor improvements.
-EOF
+cd "$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)"
+exec "${PYTHON:-python3}" tools/dev/manage.py start
