@@ -2,6 +2,10 @@
 
 ## 1.0.0-dev.1
 
+- Keep the published-contract application dependency lock aligned with the
+  current Quarkus platform. Compare Builder package bytes against the matching
+  isolated SDK distribution rather than Control's framework dependency closure.
+
 - Bound unverified Tool Host refusal metadata by the existing 32 KiB permit
   limit before base64 decoding or JSON parsing, preserving in-budget correlation
   and signature/current-authority checks before admission.

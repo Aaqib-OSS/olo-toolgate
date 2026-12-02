@@ -23,6 +23,11 @@ artifacts to address an advisory. The trace propagation regressions are in
 `OpenTelemetrySecurityTest`. Streaming connection cleanup releases user and global
 capacity even when a disconnected client's SSE sink fails to close.
 
+The published-contract build uses `gradle-artifact.lockfile`, separately from the
+source-project build's `gradle.lockfile`. Platform changes must regenerate and
+verify both dependency closures; a successful source build alone does not qualify
+the published-artifact path. Use the publication proof in the shared Java gate.
+
 - [Configuration](../../docs/control-plane/configuration.md)
 - [API](../../docs/api/control-plane-api.md)
 - [Administration and approvals](../../docs/control-plane/README.md)
