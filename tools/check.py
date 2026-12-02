@@ -47,7 +47,8 @@ def command(args):
 
 def run(args, capture=False, expect_failure=False, env=None):
     print('+ ' + ' '.join(args), flush=True)
-    result = subprocess.run(command(args), cwd=ROOT, text=True, capture_output=capture or expect_failure, env=env)
+    result = subprocess.run(command(args), cwd=ROOT, text=True, encoding='utf-8',
+                            capture_output=capture or expect_failure, env=env)
     if expect_failure:
         if result.returncode == 0: raise SystemExit('Expected rejection but command passed: '+args[0])
         print('Expected negative-path rejection verified')
