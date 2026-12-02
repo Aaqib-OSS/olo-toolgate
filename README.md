@@ -10,6 +10,10 @@ and resources. The console provides authoring, access review and execution histo
 [Documentation](docs/README.md) · [Architecture](ARCHITECTURE.md) ·
 [Tool SDK](TOOL-SDK-GUIDE.md) · [Security](SECURITY.md)
 
+**Want to contribute?** [Start with one small change](docs/contributors/good-first-contributions.md):
+choose documentation, a Python tool, a Java tool or a text-only bot. The guide
+includes ten starter tasks, focused checks and a walkthrough from fork to PR.
+
 ## Quickstart
 
 **New to Docker or Git?** Use the [beginner bot walkthroughs](bot/README.md#first-time-users-choose-a-bot)
@@ -99,11 +103,15 @@ Production requires [external identity, database, TLS and key custody](docs/depl
 
 ## How it works
 
-```text
-Bot / MCP client -> Gateway -> registered Tool Host or Device -> approved resource
-                      |                    |
-                      +---- Control <------+
-                            current authorization, permits and durable evidence
+```mermaid
+flowchart LR
+    accTitle: Governed tool execution
+    accDescr: The caller reaches an approved resource through Gateway and a registered executor. Both Gateway and executor communicate with Control for current authorization, permits and durable evidence.
+    caller["Bot / MCP client"] --> gateway["Gateway"]
+    gateway --> executor["Registered Tool Host or Device"]
+    executor --> resource["Approved resource"]
+    gateway <--> control["Control: current authorization,<br/>permits and durable evidence"]
+    executor <--> control
 ```
 
 Control owns authorization and tenant state. Gateway authenticates and routes
@@ -159,8 +167,9 @@ monitoring views and videos are in the [media guide](docs/media/README.md).
 ## Contribute
 
 Contribute a bug fix, tool package, bot example, documentation improvement or
-integration. Start with one component; you do not need to learn the entire
-repository first.
+integration. [Choose your first contribution](docs/contributors/good-first-contributions.md)
+and follow its fork-to-PR walkthrough. Documentation tasks can start with Git,
+an editor and Python; they do not require a running OLO installation.
 
 | Work on | Start here |
 |---|---|
@@ -172,7 +181,7 @@ repository first.
 | A tool or bot | [Tool author guide](TOOL-SDK-GUIDE.md), [bot authoring](docs/help/author-bots.md) |
 | Deployment and verification | [Deployment](docs/deployment/README.md), [testing](docs/testing/README.md) |
 
-Source development needs Java 21, Node 22, Python 3.12+, Docker and the Rust
+Application source development needs Java 21, Node 22, Python 3.12+, Docker and the Rust
 toolchain pinned in `rust-toolchain.toml`. Use the Gradle wrapper.
 The [development guide](docs/development/README.md) lists setup and check-specific dependencies.
 
