@@ -38,6 +38,11 @@ nonzero result; fix the reported error and rerun `bash .devcontainer/post-create
 for dependency setup, then `make dev` for service startup. Service startup waits
 for Compose health checks and a successful console response before reporting ready.
 
+Docker's storage drive needs space for toolchains, application images and build
+caches. If Docker reports `read-only file system` or I/O errors after running out
+of space, free host disk space and restart Docker Desktop before retrying
+`make dev`. Restarting Docker Desktop interrupts other local containers.
+
 Terminals use a Python virtual environment at `/home/vscode/.venvs/toolgate`;
 the container does not reuse a host `.venv`. Prefer a fresh clone in a Linux
 filesystem (WSL on Windows) or **Dev Containers: Clone Repository in Container
