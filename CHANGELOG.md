@@ -2,6 +2,18 @@
 
 ## 1.0.0-dev.1
 
+- Patch the maintained TypeScript SDK lock to cross-spawn 7.1.2 for
+  CVE-2026-137199 and run real Windows batch argument regression tests in CI.
+- Upgrade the aligned Quarkus platform to 4.0.1 with OpenTelemetry 1.67.0 for
+  CVE-2026-118259; preserve trace propagation and release bounded SSE capacity
+  when disconnected clients fail to close. Set an explicit TLS 1.2 minimum in
+  the workflow demo provider and HTTPS test fixtures.
+
+- Harden the local WorkflowStack console proxy's request framing, loopback-origin
+  and response-header validation. Keep operator cookies out of forwarded requests
+  regardless of header casing while preserving Control authentication and cookies.
+  Reject partial or ambiguous mutations before dispatch and never retry a failed send.
+
 - Apply administrator-mounted current tool execution and release trust before
   regular device startup through either Gateway connection path. Reject
   ambiguous configuration and unsupported unpaired Tool Host journals while

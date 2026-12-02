@@ -16,6 +16,13 @@ new empty database or data directory. See the [database initialization guide](..
 Run `python tools/control/check.py` for module verification and
 `python tools/control/container.py` for the production-image checks.
 
+The Quarkus platform owns the OpenTelemetry API, SDK and exporter versions as an
+aligned set. `gradlew.bat :control-plane:verifyOpenTelemetryAlignment` (or
+`./gradlew` on Unix) checks that boundary; do not override individual OpenTelemetry
+artifacts to address an advisory. The trace propagation regressions are in
+`OpenTelemetrySecurityTest`. Streaming connection cleanup releases user and global
+capacity even when a disconnected client's SSE sink fails to close.
+
 - [Configuration](../../docs/control-plane/configuration.md)
 - [API](../../docs/api/control-plane-api.md)
 - [Administration and approvals](../../docs/control-plane/README.md)
