@@ -16,6 +16,8 @@ includes ten starter tasks, focused checks and a walkthrough from fork to PR.
 
 ## Quickstart
 
+**One-click deployment:** [Deploy OLO ToolGate on RepoCloud](https://repocloud.io/details/OLO%20Toolgate/).
+
 **New to Docker or Git?** Use the [beginner bot walkthroughs](bot/README.md#first-time-users-choose-a-bot)
 for download links, installation, first login and instructions for each bot.
 
