@@ -52,6 +52,13 @@ and hashes the final public asset bytes into `SHA256SUMS`, including updated
 compatibility and runtime metadata. The GitHub release remains draft until
 provenance succeeds.
 
+Set the repository variable `DOCKERHUB_NAMESPACE` before starting a development
+release. The initial foundation build prepares the chart for that namespace and
+runs the packaged chart gates against it. Publication checks that registry and
+uses the already verified archive; it does not rewrite or repackage the chart.
+The [shared artifact flow](ci-check-ownership.md) builds all production candidates
+and fixtures before packaging, then verifies and publishes those retained bytes.
+
 ## One version and isolated aliases
 
 Every generated first-party binary/package uses one SemVer. Its base comes from the

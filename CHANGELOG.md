@@ -2,6 +2,12 @@
 
 ## 1.0.0-dev.1
 
+- Retain compiled production profiles, binaries, packages and smoke fixtures
+  through explicit build, package and verification stages. Reuse exact image
+  archives for every runtime gate and publication; reject missing artifacts
+  instead of rebuilding during verification. Qualify development chart registry
+  settings before publication.
+
 - Keep the published-contract application dependency lock aligned with the
   current Quarkus platform. Compare Builder package bytes against the matching
   isolated SDK distribution rather than Control's framework dependency closure.

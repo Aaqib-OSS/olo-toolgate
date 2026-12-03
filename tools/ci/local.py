@@ -60,6 +60,7 @@ POLICY = {
     'images.langchain': 'artifacts',
     'images.langgraph-runtime': 'artifacts',
     'images.build': 'artifacts',
+    'images.package': 'artifacts',
     'images.verify': 'artifacts',
     'gateway.container-and-replicas': 'legacy',
     'policy.enterprise-access': 'legacy',

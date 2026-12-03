@@ -36,6 +36,8 @@ jobs:
     needs:
     - foundation
     - clients
+    - coverage
+    - zero-trust-diagnostics
     uses: ./.github/workflows/images.yml
     with:
       run_tests: true

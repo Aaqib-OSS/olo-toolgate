@@ -182,6 +182,15 @@ gh workflow run build-release.yml --ref release/1.x -f mode=build-only -f channe
 When reusing a `build_run_id`, the original build's channel and version are kept
 and the `channel` input is ignored.
 
+The [shared artifact flow](ci-check-ownership.md) retains the compiled Java
+profiles, UI, native binaries and packages. Its production build prepares all
+image candidates and verification fixtures, packaging archives those candidates,
+and runtime gates load the exact archives. Packaging, runtime verification and
+publication have no source-build fallback. `build-only` still runs all gates;
+it only omits publication. A first build works without dependency caches when
+the declared repositories are available.
+
+
 The workflow reads the base version at the dispatch commit, reserves the next number,
 and records immutable `release-builds/<base>/<number>`, `prepared/<version>` and
 `release-runs/<version>` bookkeeping tags. The generated `release.json` records

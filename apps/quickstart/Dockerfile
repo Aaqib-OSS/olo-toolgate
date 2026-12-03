@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Build Control from its existing Dockerfile under this tag before composition.
 ARG CONTROL_IMAGE=olo-toolgate-control:module11
+ARG RUST_SOURCE=rust-build
 FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS registry-build
 WORKDIR /src
 # Official v3.1.2 source, checksum-bound; its published binary still has affected
@@ -42,6 +43,11 @@ RUN --mount=type=cache,id=toolgate-gateway-registry,target=/usr/local/cargo/regi
     cp target/release/olo-toolgate-gateway target/release/olo-toolgate-tool-host /usr/local/bin/ && \
     sh /src/collect-notices.sh /licenses
 
+FROM scratch AS rust-prebuilt
+COPY build/ci/compiled/rust/olo-toolgate-gateway build/ci/compiled/rust/olo-toolgate-tool-host /usr/local/bin/
+COPY build/ci/compiled/rust/licenses /licenses
+FROM ${RUST_SOURCE} AS compiled-rust
+
 FROM ${CONTROL_IMAGE}
 USER root
 COPY --from=registry-build /registry /usr/local/bin/distribution
@@ -55,8 +61,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
 RUN /opt/quickstart-python/bin/python -c "import glob,platform,zipfile; p=glob.glob('/app/lib/main/org.xerial.sqlite-jdbc-*.jar')[0]; z=zipfile.ZipFile(p); a={'x86_64':'x86_64','aarch64':'aarch64'}[platform.machine()]; open('/usr/local/lib/toolgate/libsqlitejdbc.so','wb').write(z.read('org/sqlite/native/Linux/'+a+'/libsqlitejdbc.so'))"
 COPY tools/quickstart/python_notices.py /opt/quickstart-python-notices.py
 RUN /opt/quickstart-python/bin/python /opt/quickstart-python-notices.py
-COPY --from=rust-build /usr/local/bin/olo-toolgate-gateway /usr/local/bin/olo-toolgate-tool-host /usr/local/bin/
-COPY --from=rust-build /licenses /usr/share/licenses/olo-toolgate/quickstart-rust/
+COPY --from=compiled-rust /usr/local/bin/olo-toolgate-gateway /usr/local/bin/olo-toolgate-tool-host /usr/local/bin/
+COPY --from=compiled-rust /licenses /usr/share/licenses/olo-toolgate/quickstart-rust/
 COPY tools/enterprise/restore.py /opt/quickstart/enterprise_restore.py
 COPY deploy/compose/WorkflowStack/scripts/bootstrap.py deploy/compose/WorkflowStack/scripts/identity.py /opt/toolgate/workflow-stack/
 COPY examples/langchain/manage.py examples/langchain/packages.py /opt/toolgate/workflow-stack/operator/examples/langchain/

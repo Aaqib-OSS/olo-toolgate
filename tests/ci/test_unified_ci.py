@@ -112,7 +112,7 @@ class SharedCheckOwnershipTests(unittest.TestCase):
         self.assertEqual(set(jobs), {'admission','preflight','foundation','clients','images','coverage','zero-trust-diagnostics'})
         for name in ('preflight','clients'):
             self.assertTrue(jobs[name]['with']['shared_checks'])
-        self.assertEqual(set(jobs['images']['needs']), {'foundation','clients'})
+        self.assertEqual(set(jobs['images']['needs']), {'foundation','clients','coverage','zero-trust-diagnostics'})
         self.assertNotIn('release',jobs)
         native = workflow('client.yml')['jobs']['native']
         self.assertEqual({row['target'] for row in native['strategy']['matrix']['include']}, set(TARGETS))
@@ -129,6 +129,7 @@ class SharedCheckOwnershipTests(unittest.TestCase):
                 patch.object(check, 'run', side_effect=lambda args, **kw: commands.append(args)), \
                 patch.object(check, 'python', side_effect=lambda *args: commands.append(['python',*args])), \
                 patch.object(check, 'publication_proof') as publication, \
+                patch.object(check, 'java_example_tools', return_value=True), \
                 patch.object(check, 'helm_checks'), patch('control.check.database', database):
             check.main()
         for command in (['cargo','test','--workspace','--locked'],
@@ -150,7 +151,9 @@ class SharedCheckOwnershipTests(unittest.TestCase):
                      'tools/client/downloads.py','tools/gateway/container.py',
                      'tools/gateway/benchmark.py','tools/device/check.py','tools/device/secured_check.py'):
             self.assertEqual(scripts.count(gate), 1, gate)
-        self.assertEqual(scripts.count('--prebuilt-ui'), 2)
+        self.assertNotIn('--prebuilt-ui', scripts)
+        self.assertIn('python tools/control/container.py --no-build', scripts)
+        self.assertIn('python tools/ci/production_build.py build', scripts)
         self.assertIn('--postgresql --no-browser', scripts)
         self.assertIn('agent --target linux --verify-native-boundary', scripts)
         for image in ('quickstart','control','gateway','device','linux-secured-device','langgraph-runtime'):
@@ -194,6 +197,7 @@ class SharedCheckOwnershipTests(unittest.TestCase):
                     patch.object(check, 'run', side_effect=lambda args, **kw: recorded.append(args)), \
                     patch.object(check, 'python', side_effect=lambda *args: recorded.append(['python',*args])), \
                     patch.object(check, 'publication_proof'), \
+                    patch.object(check, 'java_example_tools', return_value=True), \
                     patch.object(check, 'helm_checks', side_effect=lambda: recorded.append(['helm'])), \
                     patch('control.check.database', database):
                 check.main()
@@ -210,7 +214,7 @@ class SharedCheckOwnershipTests(unittest.TestCase):
 
     def test_release_gates_require_every_stage(self):
         foundation = workflow('foundation.yml')['jobs']
-        self.assertEqual(set(foundation['check']['needs']), set(foundation)-{'check','python-sdk'})
+        self.assertEqual(set(foundation['check']['needs']), set(foundation)-{'check'})
         images = workflow('images.yml')['jobs']
         verify = images['verify']
         self.assertEqual(set(verify['needs']), set(images)-{'verify'})
@@ -218,9 +222,10 @@ class SharedCheckOwnershipTests(unittest.TestCase):
         script = verify['steps'][0]['run']
         for name in set(images)-{'verify'}:
             self.assertIn(f'"{name}"', script)
-        self.assertEqual(images['build']['if'], '${{ !inputs.run_tests }}')
-        for name in set(images)-{'verify','build'}:
-            self.assertEqual(images[name].get('if', '${{ inputs.run_tests }}'), '${{ inputs.run_tests }}')
+        self.assertNotIn('if', images['build'])
+        self.assertIn('test "$RUN_TESTS" = true', '\n'.join(step.get('run','') for step in images['build']['steps']))
+        for name in set(images)-{'verify'}:
+            self.assertNotIn('if', images[name])
 
     def test_shared_helm_lint_has_one_owner(self):
         # Standalone helper scripts share the basename "check". Other fixtures

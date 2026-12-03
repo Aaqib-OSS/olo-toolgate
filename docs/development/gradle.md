@@ -113,33 +113,17 @@ Later audits re-evaluate license policy against those POMs. HTTP errors and
 malformed XML are not cached; mutable SNAPSHOT POMs are fetched anew. A missing
 POM or an unacceptable license remains a failed check.
 
-Quickstart, Control and manual image-build jobs also export and restore the
-Control Dockerfile's `/root/.gradle` BuildKit cache mount through
-`tools/ci/docker_gradle_cache.py`. Host Gradle caches alone do not persist that
-mount across hosted runners. The transfer uses the production builder's pinned
-base image and forces its copy step to execute; dependency cache contents do
-not invalidate Docker layers. Only dependency metadata/files and the custom
-bootstrap are exported. Cache transfer/storage failures are best effort and do
-not change build/test results; the required same-run seed remains mandatory.
+Production CI image assembly imports the required `compiled-java` applications
+and JSON SDK distribution from foundation. It selects `CONTROL_SOURCE=control-prebuilt`
+and does not run Gradle in Docker. `prod` and `quickstart` are captured separately;
+the published-contract validation is also a separate required build context.
+Packaging and runtime verification cannot fall back to source compilation.
+See [CI ownership](ci-check-ownership.md) for the complete artifact flow.
 
-Quickstart also publishes its exported downloads as a same-run tar artifact.
-Control imports that snapshot into its host Gradle home and Docker cache mount
-before the production build. Gateway imports it into its host Gradle home before
-the Java SDK bootstrap used by its runtime fixtures, and retains its own job
-cache afterward. This lets these jobs reuse the plugin metadata and Jackson
-dependencies already fetched during Quickstart even when their own job caches
-are cold. The tar preserves executable bootstrap permissions. Snapshot transfer
-is best effort; unavailable snapshots leave the ordinary dependency resolution
-and its failures visible. Application images and locally published SDK outputs
-are not supplied by this dependency snapshot.
-
-LangChain's package builder uses the separate BuildKit mount ID
-`toolgate-langchain-gradle`. Its image job restores Quickstart's dependency seed
-and its own previous job cache into that exact mount, then saves completed
-downloads even after package preparation fails. The common action's
-`docker-cache-id` input selects named mounts; omitting it selects the Control
-Dockerfile's default mount. Host caches and a different Docker mount do not
-populate the LangChain builder's dependency cache.
+The opt-in `tools/ci/docker_gradle_cache.py` helper transfers a local source
+builder's `/root/.gradle` BuildKit cache mount. Production verification jobs do
+not use this helper or a Gradle dependency cache. Its transfer/storage result
+does not qualify application artifacts.
 
 GitHub cache uploads happen during explicit save steps, not after each network
 request. A cancelled job or lost runner can lose its new downloads. Cold caches,
