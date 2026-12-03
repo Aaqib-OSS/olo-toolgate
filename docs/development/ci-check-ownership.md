@@ -43,6 +43,10 @@ full-test graph. See [development releases](development-releases.md) and
 
 Foundation builds the UI once, in its `ui` job. The browser, Java and core MCP
 jobs, Gradle and CI's explicit `--prebuilt-ui` Docker stage consume that artifact.
+Java, examples, Core MCP and scans also wait for the trigger SDK producer's
+prepared dependency seed. All Java download caches use the
+[common cache setup](gradle.md#ci-dependency-reuse); each job retains its own
+additional downloads, including after failed checks.
 Normal local Docker builds retain the source build. Quickstart's tested helper
 image is reused for production Control and Gateway validation; later image jobs
 load it from the `quickstart-evidence` archive instead of rebuilding it.

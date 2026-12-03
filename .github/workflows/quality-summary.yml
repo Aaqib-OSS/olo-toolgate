@@ -30,6 +30,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Restore Java dependency downloads
+        id: java-downloads
+        uses: ./.github/actions/java-dependency-cache
+        with:
+          scope: quality-summary-reports
       - name: Select installed Java 21
         run: python3 tools/ci/select_java.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -113,3 +118,11 @@ jobs:
             build/coverage/
             build/reports/jacoco/jacocoRootReport/
           if-no-files-found: warn
+      - name: Save Java dependency downloads
+        continue-on-error: true
+        if: ${{ always() && !cancelled() && steps.java-downloads.outputs.key != '' }}
+        uses: ./.github/actions/java-dependency-cache
+        with:
+          scope: quality-summary-reports
+          mode: save
+          key: ${{ steps.java-downloads.outputs.key }}
