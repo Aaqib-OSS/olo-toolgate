@@ -29,7 +29,7 @@ execution, availability and recovery requirements before adopting it.
    [verification procedures](../testing/README.md).
 4. Prepare [production deployment](../deployment/production.md), external identity
    and key custody, and separate migration/runtime database roles.
-5. Rehearse [migration and signed recovery](operations.md), outages and upgrades.
+5. Validate [current-schema backup,restore and recovery qualifications](operations.md) for outages and upgrades.
    Measure capacity with your workload and topology.
 
 ## Current limits
