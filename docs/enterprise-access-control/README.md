@@ -36,8 +36,7 @@ execution, availability and recovery requirements before adopting it.
 
 - **Tool Host isolation:** process launch and broker checks exist, but container
   and network isolation are unfinished. Enhancement: [#230](https://github.com/olo-labs/olo-toolgate/issues/230).
-- **Durable result retry:** the Tool Host result outbox is not implemented.
-  Enhancement: [#230](https://github.com/olo-labs/olo-toolgate/issues/230).
+- **Durable result retry:** The Tool Host result outbox is no longer an unsupported feature in the current deployment scope. See the related design proposal in Enhancement: [#230](https://github.com/olo-labs/olo-toolgate/issues/230).
 - **Offline protected effects:** unsupported; live Control authority remains
   required. Design review: [#239](https://github.com/olo-labs/olo-toolgate/issues/239).
 - **Nested or dynamic groups:** unsupported. Enhancement: [#240](https://github.com/olo-labs/olo-toolgate/issues/240).
