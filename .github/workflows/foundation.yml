@@ -338,6 +338,7 @@ jobs:
         retention-days: 1
         if-no-files-found: error
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
@@ -411,6 +412,7 @@ jobs:
         retention-days: 1
         if-no-files-found: error
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
@@ -541,6 +543,7 @@ jobs:
         path: build/source-scan/
         if-no-files-found: ignore
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
@@ -691,6 +694,7 @@ jobs:
         retention-days: 1
         if-no-files-found: error
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
@@ -796,6 +800,7 @@ jobs:
         retention-days: 1
         if-no-files-found: error
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:

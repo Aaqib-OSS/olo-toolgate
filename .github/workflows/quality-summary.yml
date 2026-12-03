@@ -119,6 +119,7 @@ jobs:
             build/reports/jacoco/jacocoRootReport/
           if-no-files-found: warn
       - name: Save Java dependency downloads
+        continue-on-error: true
         if: ${{ always() && !cancelled() && steps.java-downloads.outputs.key != '' }}
         uses: ./.github/actions/java-dependency-cache
         with:

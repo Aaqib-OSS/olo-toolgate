@@ -183,6 +183,7 @@ jobs:
         path: build/client/release/
         if-no-files-found: error
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && inputs.run_tests && matrix.target == 'x86_64-unknown-linux-gnu' && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:

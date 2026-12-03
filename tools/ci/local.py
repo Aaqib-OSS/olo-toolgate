@@ -224,7 +224,8 @@ def replay_body(key, document, job):
                           'uses': './.github/actions/java-dependency-cache',
                           'with': dict(scope='foundation-scans', seed='true')})
         save = dict(name='Save Java dependency downloads',
-                    **{'if': "${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}",
+                    **{'continue-on-error': True,
+                       'if': "${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}",
                        'uses': './.github/actions/java-dependency-cache',
                        'with': dict(scope='foundation-scans', mode='save', key='${{ steps.java-downloads.outputs.key }}')})
         body['steps'] = [step for step in body.get('steps', []) if step not in (restore, save)]

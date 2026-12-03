@@ -117,6 +117,7 @@ jobs:
         if-no-files-found: error
       if: ${{ inputs.run_tests }}
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
@@ -211,6 +212,7 @@ jobs:
         if-no-files-found: error
       if: ${{ inputs.run_tests }}
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
@@ -597,6 +599,7 @@ jobs:
         if-no-files-found: error
       if: ${{ !inputs.run_tests }}
     - name: Save Java dependency downloads
+      continue-on-error: true
       if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:

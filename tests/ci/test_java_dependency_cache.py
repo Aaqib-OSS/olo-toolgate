@@ -77,6 +77,7 @@ class JavaDependencyCacheTests(unittest.TestCase):
                     scopes.add(scope)
                     self.assertEqual(scope, save['with']['scope'])
                     self.assertEqual('save', save['with']['mode'])
+                    self.assertTrue(save['continue-on-error'])
                     self.assertIn('always()', save['if'])
                     self.assertIn('steps.java-downloads.outputs.key', save['if'])
                     self.assertEqual('${{ steps.java-downloads.outputs.key }}', save['with']['key'])
@@ -98,6 +99,14 @@ class JavaDependencyCacheTests(unittest.TestCase):
         self.assertIn('always()', save['if'])
         self.assertIn("github.event_name != 'pull_request'", save['if'])
         self.assertTrue(save['continue-on-error'])
+
+    def test_save_short_circuits_hashing_after_generated_files_exist(self):
+        # GitHub evaluates step env expressions before the shell starts. Reusing
+        # CACHE_KEY in Bash alone cannot prevent a failing hashFiles() call.
+        expression = self.config['env']['DEPENDENCY_HASH']
+        self.assertTrue(expression.startswith("${{ inputs.mode == 'restore' && hashFiles("))
+        self.assertTrue(expression.endswith(" || '' }}"))
+        self.assertEqual('${{ inputs.key }}', self.config['env']['CACHE_KEY'])
 
     def test_docker_transfer_runs_even_when_layer_inputs_are_unchanged(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(docker_gradle_cache.subprocess, 'run') as run:

@@ -72,7 +72,11 @@ the cache implementation. Restore first looks for the same dependency hash,
 then the previous entry for that job. Each run attempt saves under a new key:
 GitHub cache entries are immutable, so a partial first build must not prevent
 later attempts from retaining additional downloads. The save invocation uses
-the original restore key, even after build-version stamping.
+the original restore key, even after build-version stamping. Save mode does not
+evaluate `hashFiles()` again: generated Docker files may be unreadable to the
+runner, and changed build outputs must not affect the original key. Each save
+invocation is best effort as a whole, including composite-action configuration,
+so a cache failure cannot overturn successful build/test gates.
 
 Gradle stores completed downloads locally as they arrive. CI saves dependency
 files, resolution metadata and the custom wrapper's extracted bootstrap after

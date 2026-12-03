@@ -38,7 +38,9 @@ runs:
         CACHE_MODE: ${{ inputs.mode }}
         CACHE_KEY: ${{ inputs.key }}
         CACHE_PREFIX: java-downloads-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-${{ inputs.scope }}
-        DEPENDENCY_HASH: ${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.lockfile', '**/gradle-artifact.lockfile', '**/pom.xml', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '.github/actions/java-dependency-cache/action.yml', 'tools/ci/docker_gradle_cache.py') }}
+        # Short-circuit in save mode: generated Docker files may be unreadable,
+        # and the original restore key already identifies this cache entry.
+        DEPENDENCY_HASH: ${{ inputs.mode == 'restore' && hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.lockfile', '**/gradle-artifact.lockfile', '**/pom.xml', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '.github/actions/java-dependency-cache/action.yml', 'tools/ci/docker_gradle_cache.py') || '' }}
         CACHE_GRADLE_HOME: ${{ inputs.gradle-home }}
         CACHE_MAVEN_REPOSITORY: ${{ inputs.maven-repository }}
         CACHE_DOCKER: ${{ inputs.docker }}
