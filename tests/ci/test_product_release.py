@@ -463,7 +463,11 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertEqual(job['continue-on-error'], '${{ !inputs.required_checks }}')
         for step in job['steps']:
             if 'continue-on-error' in step:
-                self.assertEqual(step['continue-on-error'], '${{ !inputs.required_checks }}')
+                if (step.get('uses') == './.github/actions/java-dependency-cache'
+                        and step.get('with', {}).get('mode') == 'save'):
+                    self.assertTrue(step['continue-on-error'])
+                else:
+                    self.assertEqual(step['continue-on-error'], '${{ !inputs.required_checks }}')
         sonar = next(step for step in job['steps'] if step.get('id') == 'sonar')
         self.assertIn('-Dsonar.qualitygate.wait=${{ inputs.required_checks }}', sonar['run'])
         self.assertIn('then exit 1', sonar['run'])

@@ -6,6 +6,10 @@ actions and setup versions. Changing a workflow step changes the local run too.
 Changes inside existing validation scripts affect both callers. There is no
 separate local list of build/test commands.
 
+The local scan replay omits the exact reviewed hosted Java cache restore/save
+steps. It runs the same license audit using local dependency files and its local
+POM cache; it does not qualify GitHub cache storage or same-run artifact transfer.
+
 ## Setup
 
 Use Python 3.12 or newer and Docker running Linux containers. Install validation

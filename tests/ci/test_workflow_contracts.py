@@ -134,4 +134,10 @@ class EarlyGateTests(unittest.TestCase):
             for job in workflow['jobs'].values():
                 for step in job.get('steps', []):
                     if 'uses' in step:
-                        self.assertRegex(step['uses'], r'@[a-f0-9]{40}$')
+                        if step['uses'] == './.github/actions/java-dependency-cache':
+                            action = yaml.safe_load((ROOT/'.github/actions/java-dependency-cache/action.yml').read_text())
+                            for nested in action['runs']['steps']:
+                                if 'uses' in nested:
+                                    self.assertRegex(nested['uses'], r'@[a-f0-9]{40}$')
+                        else:
+                            self.assertRegex(step['uses'], r'@[a-f0-9]{40}$')

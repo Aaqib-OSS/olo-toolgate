@@ -118,6 +118,12 @@ jobs:
         cli=toolgate
         if [ "$RUNNER_OS" = Windows ]; then cli=toolgate.exe; fi
         test "$("target/release/$cli" --version)" = "toolgate $expected"
+    - name: Restore Java dependency downloads
+      id: java-downloads
+      if: ${{ !inputs.development_source && inputs.run_tests && matrix.target == 'x86_64-unknown-linux-gnu' }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: client-native
     - name: Select installed Java 21
       if: inputs.run_tests && matrix.target == 'x86_64-unknown-linux-gnu'
       run: python3 tools/ci/select_java.py
@@ -176,6 +182,14 @@ jobs:
         name: endpoint-client-${{ matrix.target }}
         path: build/client/release/
         if-no-files-found: error
+    - name: Save Java dependency downloads
+      continue-on-error: true
+      if: ${{ always() && !cancelled() && !inputs.development_source && inputs.run_tests && matrix.target == 'x86_64-unknown-linux-gnu' && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: client-native
+        mode: save
+        key: ${{ steps.java-downloads.outputs.key }}
   public-bundle:
     needs: native
     runs-on: ubuntu-24.04
