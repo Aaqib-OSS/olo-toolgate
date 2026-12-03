@@ -14,8 +14,10 @@ git clone https://github.com/olo-labs/olo-toolgate.git
 cd olo-toolgate
 ```
 
-Follow the [implemented setup and verification commands](docs/development/README.md).
-`make dev` is still a scaffold; it does not start the application.
+Choose the [dev container or native setup](docs/development/README.md) and follow
+the verification commands there.
+The dev container starts the local source-built stack automatically. On a native
+setup, `make dev` starts it; `make stop` retains its data.
 Use [good first contributions](docs/contributors/good-first-contributions.md)
 or open GitHub issues to choose a focused task.
 Discuss large changes in an issue before implementation.

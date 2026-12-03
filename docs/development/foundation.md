@@ -47,8 +47,9 @@ keep only the existing smaller checks. See the
 The workspace includes working Gateway, Control, Quickstart, console, client and
 Java Tool SDK implementations. The Marketplace lives in a separate private
 repository and is hosted at [olo-labs.org](https://olo-labs.org).
-`make dev` remains a scaffold. Use the [development guide](README.md) for current
-startup commands. `make check` is implemented and never silently skips a gate.
+`make dev` builds and starts the contributor stack; the dev container runs it
+automatically. Use the [development guide](README.md) for setup and daily commands.
+`make check` never silently skips a gate.
 
 Install Java 21, Python 3.12+, Node 22, PHP 8.2+, Rust (the repository pins a stable
 toolchain with fmt/clippy), Helm 3.17.3 and GNU Make. Gradle bootstraps its pinned,
