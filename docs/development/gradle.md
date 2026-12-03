@@ -111,6 +111,17 @@ not invalidate Docker layers. Only dependency metadata/files and the custom
 bootstrap are exported. Cache transfer/storage failures are best effort and do
 not change build/test results; the required same-run seed remains mandatory.
 
+Quickstart also publishes its exported downloads as a same-run tar artifact.
+Control imports that snapshot into its host Gradle home and Docker cache mount
+before the production build. Gateway imports it into its host Gradle home before
+the Java SDK bootstrap used by its runtime fixtures, and retains its own job
+cache afterward. This lets these jobs reuse the plugin metadata and Jackson
+dependencies already fetched during Quickstart even when their own job caches
+are cold. The tar preserves executable bootstrap permissions. Snapshot transfer
+is best effort; unavailable snapshots leave the ordinary dependency resolution
+and its failures visible. Application images and locally published SDK outputs
+are not supplied by this dependency snapshot.
+
 GitHub cache uploads happen during explicit save steps, not after each network
 request. A cancelled job or lost runner can lose its new downloads. Cold caches,
 new dependencies, eviction and upstream rate limits can still fail a build.

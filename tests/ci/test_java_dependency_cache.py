@@ -63,7 +63,7 @@ class JavaDependencyCacheTests(unittest.TestCase):
 
     def test_every_java_job_uses_the_common_setup_and_failure_save(self):
         expected = {'foundation': {'examples', 'java', 'core-mcp', 'trigger-package-sdk', 'scans'},
-                    'images': {'quickstart', 'control', 'build'}, 'client': {'native'},
+                    'images': {'quickstart', 'control', 'gateway', 'build'}, 'client': {'native'},
                     'quality-summary': {'reports'}}
         scopes = set()
         for workflow, names in expected.items():
@@ -107,6 +107,52 @@ class JavaDependencyCacheTests(unittest.TestCase):
         self.assertTrue(expression.startswith("${{ inputs.mode == 'restore' && hashFiles("))
         self.assertTrue(expression.endswith(" || '' }}"))
         self.assertEqual('${{ inputs.key }}', self.config['env']['CACHE_KEY'])
+
+    def test_image_jobs_share_quickstart_downloads_before_host_or_docker_bootstrap(self):
+        jobs = yaml.safe_load((ROOT/'.github/workflows/images.yml').read_text())['jobs']
+        publish = next(step for step in jobs['quickstart']['steps'] if step.get('with', {}).get('mode') == 'save')
+        self.assertEqual('true', publish['with']['publish-image-seed'])
+        for name in ('control', 'gateway'):
+            self.assertEqual('quickstart', jobs[name]['needs'])
+            restore = next(step for step in jobs[name]['steps'] if step.get('id') == 'java-downloads')
+            self.assertEqual('true', restore['with']['image-seed'])
+        steps = self.action['runs']['steps']
+        seed = next(step for step in steps if step.get('name') == 'Seed host and Docker dependency files from Quickstart')
+        docker = next(step for step in steps if step.get('name') == 'Seed Docker Gradle cache mount')
+        self.assertLess(steps.index(seed), steps.index(docker))
+        self.assertIn("steps.image-seed.outcome == 'success'", seed['if'])
+        self.assertTrue(seed['continue-on-error'])
+
+    def test_image_snapshot_preserves_downloads_and_executable_bootstrap(self):
+        steps = self.action['runs']['steps']
+        archive = next(step for step in steps if step.get('id') == 'image-archive')
+        restore = next(step for step in steps if step.get('name') == 'Seed host and Docker dependency files from Quickstart')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root/'build/ci/docker-gradle-cache'
+            artifact = root/'artifact'
+            artifact.mkdir()
+            jar = source/'caches/modules-2/files-2.1/example/lib/1/hash/lib-1.jar'
+            jar.parent.mkdir(parents=True)
+            jar.write_bytes(b'downloaded dependency')
+            bootstrap = source/'olo-toolgate-bootstrap/gradle-test/bin/gradle'
+            bootstrap.parent.mkdir(parents=True)
+            bootstrap.write_text('#!/bin/sh\nexit 0\n')
+            bootstrap.chmod(0o755)
+            subprocess.run([BASH, '-e', '-c', archive['run']], cwd=root, check=True)
+            shutil.move(root/'build/ci/quickstart-java-downloads.tar.gz', artifact/'quickstart-java-downloads.tar.gz')
+            # Restore into a different, empty job workspace and Gradle home.
+            consumer = root/'consumer'
+            consumer.mkdir()
+            home = root/'consumer-gradle'
+            # Relative paths also work in Git Bash, where GNU tar interprets a
+            # Windows drive prefix as a remote archive host.
+            environment = dict(os.environ, CACHE_GRADLE_HOME='../consumer-gradle', IMAGE_SEED_DIRECTORY='../artifact')
+            subprocess.run([BASH, '-e', '-c', restore['run']], cwd=consumer, env=environment, check=True)
+            self.assertEqual(jar.read_bytes(), (home/jar.relative_to(source)).read_bytes())
+            self.assertEqual(jar.read_bytes(), (consumer/'build/ci/docker-gradle-cache'/jar.relative_to(source)).read_bytes())
+            if os.name != 'nt':
+                self.assertTrue(os.access(home/bootstrap.relative_to(source), os.X_OK))
 
     def test_docker_transfer_runs_even_when_layer_inputs_are_unchanged(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(docker_gradle_cache.subprocess, 'run') as run:
