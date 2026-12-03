@@ -79,7 +79,10 @@ permissions are preserved in a tar created before the first Actions upload.
 Every runtime gate depends on packaging and loads those exact archives. The
 Quickstart, Control, Gateway, device, secured device and LangGraph gates retain
 their original runtime, browser, database, effect, security, vulnerability and
-SBOM checks. LangChain uses prepared images with Compose `--no-build`; smoke
+SBOM checks. LangChain uses Compose `up --no-build` for services and an
+agent override (`examples/langchain/compose.ci.yaml`) that removes its build
+configuration and forbids pulls for `run --pull never`. A missing agent image
+fails instead of building or pulling a replacement. Smoke
 helpers use `TOOLGATE_ARTIFACT_ONLY=1` and reject missing prepared outputs instead
 of rebuilding them. Tests of governed runtime package/container creation still
 exercise the product's real effects; they do not recompile release binaries.

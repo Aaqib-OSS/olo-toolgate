@@ -4,6 +4,9 @@ import copy
 import json
 import os
 from pathlib import Path
+import shlex
+import shutil
+import subprocess
 import tempfile
 import tarfile
 import unittest
@@ -116,6 +119,26 @@ class ProductionHandoffTests(unittest.TestCase):
 
 
 class ProductionPhaseTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('docker'), 'Docker Compose CLI required for merged-model qualification')
+    def test_langchain_run_uses_supported_options_and_cannot_build_the_agent(self):
+        job = yaml.safe_load((ROOT/'.github/workflows/images.yml').read_text())['jobs']['langchain']
+        commands = '\n'.join(step.get('run', '') for step in job['steps'])
+        runs = [shlex.split(line.strip()) for line in commands.splitlines()
+                if line.strip().startswith('docker compose ') and ' run ' in line]
+        self.assertEqual(len(runs), 3)
+        for command in runs:
+            self.assertNotIn('--no-build', command)
+            self.assertEqual(command[command.index('--pull')+1], 'never')
+            compose = command[:command.index('run')]
+            result = subprocess.run(compose+['--profile', 'ai', 'config', '--format', 'json'],
+                                    cwd=ROOT/'examples/langchain', capture_output=True, text=True, check=True)
+            agent = json.loads(result.stdout)['services']['agent']
+            self.assertNotIn('build', agent)
+            self.assertEqual(agent['pull_policy'], 'never')
+            self.assertIn('image', agent)
+            subprocess.run(command[:command.index('agent')]+['--help'], cwd=ROOT/'examples/langchain',
+                           capture_output=True, text=True, check=True)
+
     def test_every_verification_stage_requires_packaging_and_rejects_build_fallbacks(self):
         jobs = yaml.safe_load((ROOT/'.github/workflows/images.yml').read_text())['jobs']
         self.assertEqual(jobs['package']['needs'], 'build')

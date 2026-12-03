@@ -707,9 +707,9 @@ jobs:
         python manage.py prepare
         docker compose up -d --no-build --wait --wait-timeout 180 quickstart linux-device
         python manage.py setup --bootstrap-local --approve-linux-device --target linux
-        docker compose run --no-build --rm -T --no-deps --entrypoint python -v "$PWD/test_agent.py:/app/test_agent.py:ro" agent /app/test_agent.py
-        docker compose run --no-build --rm -T --no-deps --entrypoint python -v "$PWD/test_trigger_agent.py:/app/test_trigger_agent.py:ro" agent /app/test_trigger_agent.py
-        docker compose run --no-build --rm -T agent --target linux --verify-native-boundary
+        docker compose -f compose.yaml -f compose.ci.yaml run --pull never --rm -T --no-deps --entrypoint python -v "$PWD/test_agent.py:/app/test_agent.py:ro" agent /app/test_agent.py
+        docker compose -f compose.yaml -f compose.ci.yaml run --pull never --rm -T --no-deps --entrypoint python -v "$PWD/test_trigger_agent.py:/app/test_trigger_agent.py:ro" agent /app/test_trigger_agent.py
+        docker compose -f compose.yaml -f compose.ci.yaml run --pull never --rm -T agent --target linux --verify-native-boundary
         # Hot-folder trigger (issue #274, modules 5 and 10-12): the profile overlay enables triggers and assigns
         # file-dropped; a dropped file reaches the LangGraph agent over toolgate.triggers.v1.
         python -m pip install -r requirements.txt
