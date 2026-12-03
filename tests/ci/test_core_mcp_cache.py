@@ -55,6 +55,17 @@ class CoreMcpCacheTests(unittest.TestCase):
         self.assertIn("cache-hit != 'true'", self.save['if'])
         self.assertNotIn('always()', self.save['if'])
 
+    def test_sdk_worker_keeps_bounded_metadata_recovery_and_failure_diagnostics(self):
+        build = next(step for step in self.steps if step.get('name') == 'Build configured core MCP packages')
+        command = next(line for line in build['run'].splitlines() if ':control-plane:sdkWorkerTest' in line)
+        self.assertIn('TOOLGATE_CLI="$PWD/target/debug/toolgate"', command)
+        self.assertIn('python tools/ci/gradle_build.py --log-directory build/ci/gradle/core-mcp-sdk-worker -- ./gradlew', command)
+        self.assertNotIn('continue-on-error', build)
+        diagnostic = next(step for step in self.steps if step.get('name') == 'Retain Core MCP Gradle resolution diagnostics')
+        self.assertEqual('always()', diagnostic['if'])
+        self.assertEqual('build/ci/gradle/core-mcp-sdk-worker/', diagnostic['with']['path'])
+        self.assertTrue(diagnostic['uses'].startswith('actions/upload-artifact@'))
+
 
 if __name__ == '__main__':
     unittest.main()

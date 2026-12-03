@@ -240,6 +240,20 @@ bind-mount traversal and concurrent drift-test file locks while retaining all
 release sources and dependency lockfiles. Ignored caches/build outputs are
 covered by resolved dependency and production-image inventories.
 
+The shared check runner decodes captured tool JSON and diagnostics as UTF-8,
+including Cargo dependency author/license metadata. Windows code pages must not
+change the dependency inventory or discard failure diagnostics.
+The Maven license reader recognizes published POM 4.0.0 HTTP and HTTPS namespaces,
+including parent declarations. It retains upstream license choices and rejects
+unknown namespaces, missing evidence and unreviewed license expressions.
+
+The Core MCP SDK worker check uses the shared bounded Gradle metadata-recovery
+runner. Missing-plugin recovery requires independent confirmation that the
+requested version is published. Every attempt is retained, and compiler or test
+failures are never retried.
+CI uploads its resolution logs as `foundation-core-mcp-resolution` even when the
+job fails; the worker's package equality, deadline and cleanup checks still run.
+
 ## Early release metadata gate
 
 Run `make preflight PYTHON=python` (or `python tools/ci/preflight.py`) before
