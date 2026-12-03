@@ -3,7 +3,9 @@
 import os
 from pathlib import Path
 import shutil
+import shlex
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -63,7 +65,7 @@ class JavaDependencyCacheTests(unittest.TestCase):
 
     def test_every_java_job_uses_the_common_setup_and_failure_save(self):
         expected = {'foundation': {'examples', 'java', 'core-mcp', 'trigger-package-sdk', 'scans'},
-                    'images': {'quickstart', 'control', 'gateway', 'build'}, 'client': {'native'},
+                    'images': {'quickstart', 'control', 'gateway', 'langchain', 'build'}, 'client': {'native'},
                     'quality-summary': {'reports'}}
         scopes = set()
         for workflow, names in expected.items():
@@ -144,11 +146,15 @@ class JavaDependencyCacheTests(unittest.TestCase):
             # Restore into a different, empty job workspace and Gradle home.
             consumer = root/'consumer'
             consumer.mkdir()
+            helper = consumer/'tools/ci/gradle_cache_seed.py'
+            helper.parent.mkdir(parents=True)
+            shutil.copy2(ROOT/'tools/ci/gradle_cache_seed.py', helper)
             home = root/'consumer-gradle'
             # Relative paths also work in Git Bash, where GNU tar interprets a
             # Windows drive prefix as a remote archive host.
             environment = dict(os.environ, CACHE_GRADLE_HOME='../consumer-gradle', IMAGE_SEED_DIRECTORY='../artifact')
-            subprocess.run([BASH, '-e', '-c', restore['run']], cwd=consumer, env=environment, check=True)
+            command = restore['run'].replace('python3 ', shlex.quote(Path(sys.executable).as_posix())+' ', 1)
+            subprocess.run([BASH, '-e', '-c', command], cwd=consumer, env=environment, check=True)
             self.assertEqual(jar.read_bytes(), (home/jar.relative_to(source)).read_bytes())
             self.assertEqual(jar.read_bytes(), (consumer/'build/ci/docker-gradle-cache'/jar.relative_to(source)).read_bytes())
             if os.name != 'nt':
@@ -167,6 +173,21 @@ class JavaDependencyCacheTests(unittest.TestCase):
             self.assertNotIn('gradle.properties', source)
             self.assertNotIn('build/sdk-repo', source)
             self.assertIn("-name '*.part-*'", source)
+
+    def test_langchain_uses_the_package_builds_exact_named_cache(self):
+        jobs = yaml.safe_load((ROOT/'.github/workflows/images.yml').read_text())['jobs']
+        restore, save = [step for step in jobs['langchain']['steps'] if step.get('uses') == ACTION]
+        for step in (restore, save):
+            self.assertEqual('true', step['with']['docker'])
+            self.assertEqual('toolgate-langchain-gradle', step['with']['docker-cache-id'])
+        self.assertEqual('true', restore['with']['image-seed'])
+        package = (ROOT/'examples/langchain/package.Dockerfile').read_text()
+        self.assertIn('id=toolgate-langchain-gradle,target=/root/.gradle', package)
+        for direction in ('restore', 'save'):
+            self.assertIn('--mount=type=cache,id=toolgate-langchain-gradle,target=/root/.gradle',
+                          docker_gradle_cache.dockerfile(direction, 'toolgate-langchain-gradle'))
+        with self.assertRaises(ValueError):
+            docker_gradle_cache.dockerfile('restore', 'invalid,id=other\nRUN false')
 
 
 if __name__ == '__main__':

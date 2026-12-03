@@ -95,6 +95,17 @@ cache. They do not seed built SDK outputs. Trigger package matrix jobs retain
 their fresh-home, offline checks. The seed covers the producer's dependencies;
 other plugins and classpaths can still require downloads in their owning job.
 
+All host and Docker seed imports preserve the job's existing resolution
+metadata. Each `metadata-*` directory is an opaque binary store: a seed can
+initialize an absent directory, but cannot overlay indexes or descriptors into
+an existing one. Artifact files and the extracted Gradle bootstrap are copied
+only when missing. This keeps previously resolved modules usable and allows
+each job's cache to accumulate successful downloads, including when a later
+dependency, compilation or test step fails. A partial cache can still need
+network access, but importing a smaller seed does not reset its progress.
+`tools/ci/gradle_cache_seed.py` applies this policy to host imports and Docker
+snapshot staging; the BuildKit restore step follows the same rule for its mount.
+
 The license audit reads release POMs already present in the prepared Gradle
 cache. Other successful POM downloads, including parent POMs, are parsed and
 atomically persisted immediately under `.dev/dependency-metadata/maven/`.
@@ -122,6 +133,14 @@ is best effort; unavailable snapshots leave the ordinary dependency resolution
 and its failures visible. Application images and locally published SDK outputs
 are not supplied by this dependency snapshot.
 
+LangChain's package builder uses the separate BuildKit mount ID
+`toolgate-langchain-gradle`. Its image job restores Quickstart's dependency seed
+and its own previous job cache into that exact mount, then saves completed
+downloads even after package preparation fails. The common action's
+`docker-cache-id` input selects named mounts; omitting it selects the Control
+Dockerfile's default mount. Host caches and a different Docker mount do not
+populate the LangChain builder's dependency cache.
+
 GitHub cache uploads happen during explicit save steps, not after each network
 request. A cancelled job or lost runner can lose its new downloads. Cold caches,
 new dependencies, eviction and upstream rate limits can still fail a build.
@@ -141,6 +160,18 @@ TOOLGATE_DOCKER_CACHE_TEST=1 python -m unittest discover -s tests/ci -p test_doc
 
 It uses a separate cache-mount ID and the production builder image; it does not
 build or qualify the application images.
+
+To verify incremental reuse with the actual pinned Gradle, set `GRADLE` to its
+installed executable and run:
+
+```bash
+TOOLGATE_GRADLE_CACHE_TEST=1 GRADLE=/path/to/gradle-9.7.1/bin/gradle python -m unittest discover -s tests/ci -p test_gradle_cache_seed_integration.py -v
+```
+
+This test uses a local Maven HTTP fixture. It requires zero repository requests
+after importing a smaller seed into a warm cache, then verifies that a new
+download survives a later HTTP 429 failure and a subsequent cache restore.
+It does not contact Maven Central or qualify application behavior.
 
 ### Maven Central resolution recovery
 
