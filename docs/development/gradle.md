@@ -62,6 +62,71 @@ not be addressed by replaying tests or changing the pinned Quarkus version.
 
 ## Workspace Contracts
 
+### CI dependency reuse
+
+Java jobs use one shared setup,
+[java-dependency-cache](../../.github/actions/java-dependency-cache/action.yml),
+for restore and save. Each workflow/job has a separate OS/architecture/JDK 21
+cache scope. Keys include dependency declarations, lockfiles, wrapper pins and
+the cache implementation. Restore first looks for the same dependency hash,
+then the previous entry for that job. Each run attempt saves under a new key:
+GitHub cache entries are immutable, so a partial first build must not prevent
+later attempts from retaining additional downloads. The save invocation uses
+the original restore key, even after build-version stamping.
+
+Gradle stores completed downloads locally as they arrive. CI saves dependency
+files, resolution metadata and the custom wrapper's extracted bootstrap after
+the job, including after compilation or test failure. Maven SDK end-to-end
+checks also retain their isolated third-party Maven repository. Locally built
+OLO artifacts, Maven failure markers, Gradle user settings, init scripts,
+credentials and project build outputs are excluded. The Maven SDK test still
+publishes and tests the current SDK. Pull requests read caches without writing;
+selected development-source overlays do not use this setup, and a selected
+source SHA different from the workflow SHA cannot publish these caches.
+
+The trigger SDK producer prepares its existing same-run dependency bundle.
+Foundation's Java, examples, Core MCP and license-scan jobs wait for it and
+extract only its Gradle dependency/bootstrap archive after restoring their own
+cache. They do not seed built SDK outputs. Trigger package matrix jobs retain
+their fresh-home, offline checks. The seed covers the producer's dependencies;
+other plugins and classpaths can still require downloads in their owning job.
+
+The license audit reads release POMs already present in the prepared Gradle
+cache. Other successful POM downloads, including parent POMs, are parsed and
+atomically persisted immediately under `.dev/dependency-metadata/maven/`.
+Later audits re-evaluate license policy against those POMs. HTTP errors and
+malformed XML are not cached; mutable SNAPSHOT POMs are fetched anew. A missing
+POM or an unacceptable license remains a failed check.
+
+Quickstart, Control and manual image-build jobs also export and restore the
+Control Dockerfile's `/root/.gradle` BuildKit cache mount through
+`tools/ci/docker_gradle_cache.py`. Host Gradle caches alone do not persist that
+mount across hosted runners. The transfer uses the production builder's pinned
+base image and forces its copy step to execute; dependency cache contents do
+not invalidate Docker layers. Only dependency metadata/files and the custom
+bootstrap are exported. Cache transfer/storage failures are best effort and do
+not change build/test results; the required same-run seed remains mandatory.
+
+GitHub cache uploads happen during explicit save steps, not after each network
+request. A cancelled job or lost runner can lose its new downloads. Cold caches,
+new dependencies, eviction and upstream rate limits can still fail a build.
+Eliminating direct Central requests for cache misses requires an operated
+repository proxy; these workflows do not provision one. Hosted cache restore,
+artifact handoff and real Docker transfer require qualification in GitHub CI;
+local configuration/unit checks alone do not establish that qualification.
+
+Run the shared setup regressions with
+`python -m unittest discover -s tests/ci -p test_java_dependency_cache.py -v`.
+To exercise real Docker restore/export, including a second export after new
+downloads, run this opt-in check with Docker available:
+
+```bash
+TOOLGATE_DOCKER_CACHE_TEST=1 python -m unittest discover -s tests/ci -p test_docker_gradle_cache.py -v
+```
+
+It uses a separate cache-mount ID and the production builder image; it does not
+build or qualify the application images.
+
 ### Maven Central resolution recovery
 
 `tools/ci/gradle_build.py` provides the shared recovery used by image builds,

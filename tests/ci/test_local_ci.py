@@ -62,7 +62,9 @@ class LocalCiTests(unittest.TestCase):
         next(step for step in source['steps'] if 'run' in step)['run'] = 'python3 tools/ci/select_java.py --fixture-change'
         source['steps'].append({'name': 'New gate', 'run': 'python tools/new_gate.py'})
         body = local.replay_document('foundation.scans', self.workflows)['jobs']['replay']
-        expected=copy.deepcopy([step for step in source['steps'] if step.get('with',{}).get('name') != 'manual-development-source'])
+        expected=copy.deepcopy([step for step in source['steps']
+                                if step.get('with',{}).get('name') != 'manual-development-source'
+                                and step.get('uses') != './.github/actions/java-dependency-cache'])
         for step in expected:
             if step.get('name') == 'Derive build versions from version.json':
                 del step['env']

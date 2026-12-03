@@ -1,0 +1,118 @@
+# Copyright 2026 OLO Labs; SPDX-License-Identifier: Apache-2.0
+"""Dependency reuse must survive build failures without caching SDK outputs or credentials."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import yaml
+
+from tools.ci import docker_gradle_cache
+
+ROOT = Path(__file__).resolve().parents[2]
+ACTION = './.github/actions/java-dependency-cache'
+BASH = shutil.which('bash') if os.name != 'nt' else 'C:/Program Files/Git/bin/bash.exe'
+
+
+class JavaDependencyCacheTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.action = yaml.safe_load((ROOT/'.github/actions/java-dependency-cache/action.yml').read_text())
+        cls.config = next(step for step in cls.action['runs']['steps'] if step.get('id') == 'config')
+
+    def configure(self, directory, **overrides):
+        output = Path(directory)/'outputs'
+        output.write_text('')
+        environment = dict(os.environ, GITHUB_OUTPUT=output.as_posix(), GITHUB_RUN_ID='100',
+                           GITHUB_RUN_ATTEMPT='1', CACHE_MODE='restore', CACHE_KEY='',
+                           CACHE_PREFIX='java-downloads-v1-Linux-X64-jdk21-foundation-examples',
+                           DEPENDENCY_HASH='pins', CACHE_GRADLE_HOME='~/.gradle',
+                           CACHE_MAVEN_REPOSITORY='build/java-sdk-e2e-m2', CACHE_DOCKER='true')
+        environment.update(overrides)
+        subprocess.run([BASH, '-e', '-c', self.config['run']], env=environment, check=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        return output.read_text()
+
+    def test_new_attempt_retains_partial_downloads_in_a_new_immutable_entry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first = self.configure(directory)
+            second = self.configure(directory, GITHUB_RUN_ATTEMPT='2')
+            self.assertIn('pins-100-1\n', first)
+            self.assertIn('pins-100-2\n', second)
+            self.assertEqual(first.split('restore-keys<<')[1], second.split('restore-keys<<')[1])
+            original = first.splitlines()[0].removeprefix('key=')
+            saved = self.configure(directory, CACHE_MODE='save', CACHE_KEY=original, DEPENDENCY_HASH='stamped')
+            self.assertEqual(first.splitlines()[0], saved.splitlines()[0])
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.configure(directory, CACHE_MODE='save', CACHE_KEY='')
+
+    def test_cached_paths_exclude_credentials_outputs_and_obsolete_failure_markers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            paths = self.configure(directory).split('paths<<CACHE_PATHS\n')[1].splitlines()[:-1]
+        positive = [path for path in paths if not path.startswith('!')]
+        self.assertEqual(positive, ['~/.gradle/caches/modules-2/files-2.1',
+                                   '~/.gradle/caches/modules-2/metadata-*',
+                                   '~/.gradle/olo-toolgate-bootstrap', '.dev/dependency-metadata',
+                                   'build/java-sdk-e2e-m2', 'build/ci/docker-gradle-cache'])
+        self.assertIn('!build/java-sdk-e2e-m2/io/ololabs', paths)
+        self.assertIn('!build/java-sdk-e2e-m2/**/*.lastUpdated', paths)
+        self.assertFalse(any('settings.xml' in path or 'gradle.properties' in path for path in paths))
+
+    def test_every_java_job_uses_the_common_setup_and_failure_save(self):
+        expected = {'foundation': {'examples', 'java', 'core-mcp', 'trigger-package-sdk', 'scans'},
+                    'images': {'quickstart', 'control', 'build'}, 'client': {'native'},
+                    'quality-summary': {'reports'}}
+        scopes = set()
+        for workflow, names in expected.items():
+            jobs = yaml.safe_load((ROOT/f'.github/workflows/{workflow}.yml').read_text())['jobs']
+            for name in names:
+                with self.subTest(workflow=workflow, job=name):
+                    steps = jobs[name]['steps']
+                    restore, save = [step for step in steps if step.get('uses') == ACTION]
+                    scope = restore['with']['scope']
+                    self.assertNotIn(scope, scopes)
+                    scopes.add(scope)
+                    self.assertEqual(scope, save['with']['scope'])
+                    self.assertEqual('save', save['with']['mode'])
+                    self.assertIn('always()', save['if'])
+                    self.assertIn('steps.java-downloads.outputs.key', save['if'])
+                    self.assertEqual('${{ steps.java-downloads.outputs.key }}', save['with']['key'])
+                    if workflow != 'quality-summary':
+                        self.assertIn('!inputs.development_source', restore['if'])
+                        self.assertIn('inputs.source_sha == github.sha', save['if'])
+                    if workflow == 'foundation' and name != 'trigger-package-sdk':
+                        self.assertEqual('true', restore['with']['seed'])
+                        self.assertIn('trigger-package-sdk', jobs[name]['needs'])
+                    if workflow != 'client':
+                        stamp = next(step for step in steps if step.get('name') == 'Derive build versions from version.json')
+                        self.assertLess(steps.index(restore), steps.index(stamp))
+        producer = yaml.safe_load((ROOT/'.github/workflows/foundation.yml').read_text())['jobs']['trigger-package-tests']
+        self.assertFalse(any(step.get('uses') == ACTION for step in producer['steps']))
+        self.assertIn('--offline', '\n'.join(step.get('run', '') for step in producer['steps']))
+
+    def test_shared_cache_preserves_failures_and_pull_requests_cannot_publish(self):
+        save = next(step for step in self.action['runs']['steps'] if step.get('uses', '').startswith('actions/cache/save@'))
+        self.assertIn('always()', save['if'])
+        self.assertIn("github.event_name != 'pull_request'", save['if'])
+        self.assertTrue(save['continue-on-error'])
+
+    def test_docker_transfer_runs_even_when_layer_inputs_are_unchanged(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(docker_gradle_cache.subprocess, 'run') as run:
+            docker_gradle_cache.transfer('save', Path(directory)/'cache')
+            arguments = run.call_args.args[0]
+            self.assertNotIn('--no-cache', arguments)
+            self.assertTrue(arguments[arguments.index('--build-arg')+1].startswith('TOOLGATE_CACHE_TRANSFER='))
+            self.assertIn('type=local,dest=', arguments[arguments.index('--output')+1])
+            source = run.call_args.kwargs['input']
+            self.assertIn('--mount=type=cache,target=/root/.gradle', source)
+            self.assertIn('caches/modules-2/files-2.1', source)
+            self.assertNotIn('gradle.properties', source)
+            self.assertNotIn('build/sdk-repo', source)
+            self.assertIn("-name '*.part-*'", source)
+
+
+if __name__ == '__main__':
+    unittest.main()

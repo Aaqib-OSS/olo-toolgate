@@ -257,7 +257,7 @@ jobs:
         retention-days: 1
         if-no-files-found: error
   examples:
-    needs: starter-jvm
+    needs: [starter-jvm, trigger-package-sdk]
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
@@ -271,6 +271,14 @@ jobs:
       with:
         name: manual-development-source
         path: .
+    - name: Restore Java dependency downloads
+      id: java-downloads
+      if: ${{ !inputs.development_source }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-examples
+        seed: 'true'
+        maven-repository: build/java-sdk-e2e-m2
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -329,6 +337,14 @@ jobs:
           bot/tools/*/build/toolgate/*.olotool
         retention-days: 1
         if-no-files-found: error
+    - name: Save Java dependency downloads
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-examples
+        maven-repository: build/java-sdk-e2e-m2
+        mode: save
+        key: ${{ steps.java-downloads.outputs.key }}
   trigger-package-sdk:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -347,6 +363,13 @@ jobs:
       with:
         name: manual-development-source
         path: .
+    - name: Restore Java dependency downloads
+      id: java-downloads
+      if: ${{ !inputs.development_source }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-trigger-package-sdk
+        gradle-home: ${{ env.GRADLE_USER_HOME }}
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -355,35 +378,6 @@ jobs:
     - name: Discover every registered trigger package and require its README
       id: packages
       run: python tools/triggers/package_tests.py --matrix --github-output
-    - name: Restore producer dependency and bootstrap caches
-      id: trigger-cache
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: |
-          ${{ env.GRADLE_USER_HOME }}/caches/modules-2/files-2.1
-          ${{ env.GRADLE_USER_HOME }}/caches/modules-2/metadata-*
-          ${{ env.GRADLE_USER_HOME }}/olo-toolgate-bootstrap
-        key: trigger-gradle-v1-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/gradle.lockfile', '**/gradle-artifact.lockfile', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'tools/ci/resolve-package-dependencies.init.gradle') }}
-        restore-keys: trigger-gradle-v1-${{ runner.os }}-
-    - name: Restore existing Java cache for a cold producer
-      if: steps.trigger-cache.outputs.cache-matched-key == ''
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: ~/.gradle
-        key: trigger-java-seed-${{ runner.os }}-${{ github.run_id }}
-        restore-keys: ${{ runner.os }}-jdk21-temurin-gradle-
-    - name: Seed only dependency files and metadata
-      if: steps.trigger-cache.outputs.cache-matched-key == ''
-      run: |
-        python - <<'PY'
-        import os, shutil
-        from pathlib import Path
-        source = Path.home()/'.gradle/caches/modules-2'
-        target = Path(os.environ['GRADLE_USER_HOME'])/'caches/modules-2'
-        for path in [source/'files-2.1', *source.glob('metadata-*')]:
-            if path.is_dir():
-                shutil.copytree(path, target/path.name, dirs_exist_ok=True)
-        PY
     - name: Derive build versions from version.json
       env:
         GH_TOKEN: ${{ github.token }}
@@ -408,15 +402,6 @@ jobs:
         python tools/triggers/package_tests.py --prepare-dependencies --sdk-repo build/sdk-repo
         mkdir -p "$GRADLE_USER_HOME/olo-toolgate-bootstrap"
         tar --exclude='*.lock' --exclude='gc.properties' --exclude='*.zip' -czf build/trigger-package-sdk/gradle-cache.tar.gz -C "$GRADLE_USER_HOME" caches/modules-2 olo-toolgate-bootstrap
-    - name: Save successfully prepared producer dependencies
-      if: steps.trigger-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: |
-          ${{ env.GRADLE_USER_HOME }}/caches/modules-2/files-2.1
-          ${{ env.GRADLE_USER_HOME }}/caches/modules-2/metadata-*
-          ${{ env.GRADLE_USER_HOME }}/olo-toolgate-bootstrap
-        key: ${{ steps.trigger-cache.outputs.cache-primary-key }}
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         name: trigger-package-sdk
@@ -425,6 +410,14 @@ jobs:
           build/trigger-package-sdk/
         retention-days: 1
         if-no-files-found: error
+    - name: Save Java dependency downloads
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-trigger-package-sdk
+        gradle-home: ${{ env.GRADLE_USER_HOME }}
+        mode: save
+        key: ${{ steps.java-downloads.outputs.key }}
   trigger-package-tests:
     needs: trigger-package-sdk
     runs-on: ubuntu-24.04
@@ -485,6 +478,7 @@ jobs:
         if-no-files-found: warn
         retention-days: 7
   scans:
+    needs: trigger-package-sdk
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
@@ -498,6 +492,13 @@ jobs:
       with:
         name: manual-development-source
         path: .
+    - name: Restore Java dependency downloads
+      id: java-downloads
+      if: ${{ !inputs.development_source }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-scans
+        seed: 'true'
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -539,6 +540,13 @@ jobs:
         name: source-scan-findings
         path: build/source-scan/
         if-no-files-found: ignore
+    - name: Save Java dependency downloads
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-scans
+        mode: save
+        key: ${{ steps.java-downloads.outputs.key }}
   browser:
     needs: ui
     runs-on: ubuntu-24.04
@@ -601,7 +609,7 @@ jobs:
         retention-days: 1
         if-no-files-found: ignore
   java:
-    needs: ui
+    needs: [ui, trigger-package-sdk]
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
@@ -615,6 +623,13 @@ jobs:
       with:
         name: manual-development-source
         path: .
+    - name: Restore Java dependency downloads
+      id: java-downloads
+      if: ${{ !inputs.development_source }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-java
+        seed: 'true'
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -675,8 +690,15 @@ jobs:
           build/enterprise/
         retention-days: 1
         if-no-files-found: error
+    - name: Save Java dependency downloads
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-java
+        mode: save
+        key: ${{ steps.java-downloads.outputs.key }}
   core-mcp:
-    needs: [ui, starter-jvm]
+    needs: [ui, starter-jvm, trigger-package-sdk]
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
@@ -691,6 +713,14 @@ jobs:
       with:
         name: manual-development-source
         path: .
+    - name: Restore Java dependency downloads
+      id: java-downloads
+      if: ${{ !inputs.development_source }}
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: foundation-core-mcp
+        seed: 'true'
+        gradle-home: ${{ env.GRADLE_USER_HOME }}
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -699,15 +729,6 @@ jobs:
     - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
       with:
         python-version: '3.12'
-    - name: Restore Core MCP dependency cache
-      id: core-mcp-cache
-      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-      with:
-        path: |
-          ${{ env.GRADLE_USER_HOME }}/caches/modules-2/files-2.1
-          ${{ env.GRADLE_USER_HOME }}/caches/modules-2/metadata-*
-        key: core-mcp-gradle-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-${{ hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.lockfile', '**/gradle-artifact.lockfile', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
-        restore-keys: core-mcp-gradle-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-
     - name: Derive build versions from version.json
       env:
         GH_TOKEN: ${{ github.token }}
@@ -774,14 +795,14 @@ jobs:
         path: build/core-mcp/
         retention-days: 1
         if-no-files-found: error
-    - name: Save verified Core MCP dependencies
-      if: success() && steps.core-mcp-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+    - name: Save Java dependency downloads
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key != '' }}
+      uses: ./.github/actions/java-dependency-cache
       with:
-        path: |
-          ${{ env.GRADLE_USER_HOME }}/caches/modules-2/files-2.1
-          ${{ env.GRADLE_USER_HOME }}/caches/modules-2/metadata-*
-        key: ${{ steps.core-mcp-cache.outputs.cache-primary-key }}
+        scope: foundation-core-mcp
+        gradle-home: ${{ env.GRADLE_USER_HOME }}
+        mode: save
+        key: ${{ steps.java-downloads.outputs.key }}
   check:
     needs: [python, ui, rust, starter-jvm, examples, trigger-package-sdk, trigger-package-tests, scans, browser, java, core-mcp]
     runs-on: ubuntu-24.04
