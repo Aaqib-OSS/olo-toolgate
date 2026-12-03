@@ -85,7 +85,11 @@ def maven_license(group, artifact, version, cache):
     if coordinate in cache: return cache[coordinate]
     url = f'https://repo.maven.apache.org/maven2/{group.replace(".","/")}/{artifact}/{version}/{artifact}-{version}.pom'
     pom = ET.fromstring(metadata_bytes(url))
-    ns = {'m':'http://maven.apache.org/POM/4.0.0' if pom.tag.startswith('{') else ''}
+    namespace = pom.tag[1:].split('}', 1)[0] if pom.tag.startswith('{') else ''
+    root_name = f'{{{namespace}}}project' if namespace else 'project'
+    if namespace not in ('', 'http://maven.apache.org/POM/4.0.0', 'https://maven.apache.org/POM/4.0.0') or pom.tag != root_name:
+        raise ValueError('Unsupported Maven POM root or namespace: '+coordinate)
+    ns = {'m':namespace}
     names = [node.text or '' for node in pom.findall('m:licenses/m:license/m:name', ns)]
     result = []
     for name in names:
