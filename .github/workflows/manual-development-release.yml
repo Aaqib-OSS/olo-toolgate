@@ -95,7 +95,7 @@ jobs:
       build_number: ${{ needs.select.outputs.build_number }}
       development_source: true
   native:
-    needs: [select, prepare, preflight]
+    needs: [select, prepare, preflight, foundation]
     if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')
     uses: ./.github/workflows/client.yml
     with:

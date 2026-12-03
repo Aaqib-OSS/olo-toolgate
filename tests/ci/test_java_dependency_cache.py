@@ -65,7 +65,7 @@ class JavaDependencyCacheTests(unittest.TestCase):
 
     def test_every_java_job_uses_the_common_setup_and_failure_save(self):
         expected = {'foundation': {'examples', 'java', 'core-mcp', 'trigger-package-sdk', 'scans'},
-                    'client': {'native'},
+                    'images': {'build'},
                     'quality-summary': {'reports'}}
         scopes = set()
         for workflow, names in expected.items():
@@ -84,7 +84,10 @@ class JavaDependencyCacheTests(unittest.TestCase):
                     self.assertIn('steps.java-downloads.outputs.key', save['if'])
                     self.assertEqual('${{ steps.java-downloads.outputs.key }}', save['with']['key'])
                     if workflow != 'quality-summary':
-                        self.assertIn('!inputs.development_source', restore['if'])
+                        if workflow == 'foundation' and name == 'trigger-package-sdk':
+                            self.assertIn('!inputs.development_source', restore['if'])
+                        else:
+                            self.assertEqual('${{ !inputs.development_source }}', restore['with']['enabled'])
                         self.assertIn('inputs.source_sha == github.sha', save['if'])
                     if workflow == 'foundation' and name != 'trigger-package-sdk':
                         self.assertEqual('true', restore['with']['seed'])
@@ -106,7 +109,7 @@ class JavaDependencyCacheTests(unittest.TestCase):
         # GitHub evaluates step env expressions before the shell starts. Reusing
         # CACHE_KEY in Bash alone cannot prevent a failing hashFiles() call.
         expression = self.config['env']['DEPENDENCY_HASH']
-        self.assertTrue(expression.startswith("${{ inputs.mode == 'restore' && hashFiles("))
+        self.assertTrue(expression.startswith("${{ inputs.enabled == 'true' && inputs.mode == 'restore' && hashFiles("))
         self.assertTrue(expression.endswith(" || '' }}"))
         self.assertEqual('${{ inputs.key }}', self.config['env']['CACHE_KEY'])
 

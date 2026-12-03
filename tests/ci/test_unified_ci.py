@@ -183,8 +183,8 @@ class SharedCheckOwnershipTests(unittest.TestCase):
         self.assertEqual(set(parts), set(check.CI_PARTS))
         self.assertEqual(len(set(parts.values())), len(parts))
         self.assertEqual(jobs['browser']['needs'], 'ui')
-        self.assertEqual(jobs['java']['needs'], ['ui', 'trigger-package-sdk'])
-        self.assertEqual(jobs['core-mcp']['needs'], ['ui', 'starter-jvm', 'trigger-package-sdk'])
+        self.assertEqual(jobs['java']['needs'], ['ui', 'trigger-package-sdk', 'examples'])
+        self.assertEqual(jobs['core-mcp']['needs'], ['ui', 'starter-jvm', 'trigger-package-sdk', 'java'])
         self.assertEqual(jobs['examples']['needs'], ['starter-jvm', 'trigger-package-sdk'])
 
     def test_ci_parts_together_run_the_whole_common_gate_set(self):

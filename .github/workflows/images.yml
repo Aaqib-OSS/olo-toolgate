@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 90
     env:
       RELEASE_SHA: ${{ inputs.source_sha || github.sha }}
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
@@ -41,6 +42,14 @@ jobs:
       env:
         RUN_TESTS: ${{ inputs.run_tests }}
       run: test "$RUN_TESTS" = true
+    - name: Restore prepared Java dependencies for fixture compilation
+      id: java-downloads
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: images-build
+        enabled: ${{ !inputs.development_source }}
+        seed: 'true'
+        seed-artifact: java-downloads-core-mcp
     - name: Derive build versions from version.json
       env:
         GH_TOKEN: ${{ github.token }}
@@ -96,6 +105,15 @@ jobs:
         if-no-files-found: error
         retention-days: 1
         compression-level: 1
+    - name: Save completed Java fixture downloads
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key
+        != '' }}
+      continue-on-error: true
+      uses: ./.github/actions/java-dependency-cache
+      with:
+        scope: images-build
+        mode: save
+        key: ${{ steps.java-downloads.outputs.key }}
   package:
     needs: build
     runs-on: ubuntu-24.04

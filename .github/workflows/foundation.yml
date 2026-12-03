@@ -262,6 +262,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
+      MAVEN_OPTS: -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=2 -Daether.connector.http.retryHandler.interval=60000 -Daether.connector.http.retryHandler.intervalMax=300000
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
@@ -274,12 +276,13 @@ jobs:
         path: .
     - name: Restore Java dependency downloads
       id: java-downloads
-      if: ${{ !inputs.development_source }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-examples
         seed: 'true'
         maven-repository: build/java-sdk-e2e-m2
+        enabled: ${{ !inputs.development_source }}
+        seed-artifact: trigger-package-sdk
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -346,10 +349,22 @@ jobs:
         path: build/ci/compiled-sdk.tar
         if-no-files-found: error
         retention-days: 1
+    - name: Forward completed Java dependency downloads
+      run: python tools/ci/java_dependency_seed.py create --home "${GRADLE_USER_HOME:-$HOME/.gradle}"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: java-downloads-examples
+        path: |
+          build/trigger-package-sdk/gradle-cache.tar.gz
+          build/java-dependency-seed.json
+        retention-days: 1
+        compression-level: 0
+        if-no-files-found: error
+        overwrite: true
     - name: Save Java dependency downloads
       continue-on-error: true
-      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha)
-        && steps.java-downloads.outputs.key != '' }}
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key
+        != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-examples
@@ -364,6 +379,8 @@ jobs:
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
       GRADLE_USER_HOME: ${{ github.workspace }}/.dev/trigger-package-gradle
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
+      MAVEN_OPTS: -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=2 -Daether.connector.http.retryHandler.interval=60000 -Daether.connector.http.retryHandler.intervalMax=300000
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
@@ -411,20 +428,22 @@ jobs:
         cp target/debug/toolgate build/trigger-package-sdk/toolgate
         cp VERSION build/trigger-package-sdk/VERSION
         python tools/triggers/package_tests.py --prepare-dependencies --sdk-repo build/sdk-repo
-        mkdir -p "$GRADLE_USER_HOME/olo-toolgate-bootstrap"
-        tar --exclude='*.lock' --exclude='gc.properties' --exclude='*.zip' -czf build/trigger-package-sdk/gradle-cache.tar.gz -C "$GRADLE_USER_HOME" caches/modules-2 olo-toolgate-bootstrap
+        python tools/ci/prepare_java_dependencies.py
+        python tools/ci/java_dependency_seed.py create --home "$GRADLE_USER_HOME"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
         name: trigger-package-sdk
         path: |
           build/sdk-repo/
           build/trigger-package-sdk/
+          build/java-dependency-seed.json
         retention-days: 1
         if-no-files-found: error
+        overwrite: true
     - name: Save Java dependency downloads
       continue-on-error: true
-      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha)
-        && steps.java-downloads.outputs.key != '' }}
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key
+        != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-trigger-package-sdk
@@ -491,10 +510,14 @@ jobs:
         if-no-files-found: warn
         retention-days: 7
   scans:
-    needs: trigger-package-sdk
+    needs:
+    - trigger-package-sdk
+    - core-mcp
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
+      MAVEN_OPTS: -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=2 -Daether.connector.http.retryHandler.interval=60000 -Daether.connector.http.retryHandler.intervalMax=300000
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
@@ -507,11 +530,12 @@ jobs:
         path: .
     - name: Restore Java dependency downloads
       id: java-downloads
-      if: ${{ !inputs.development_source }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-scans
         seed: 'true'
+        enabled: ${{ !inputs.development_source }}
+        seed-artifact: java-downloads-core-mcp
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -555,8 +579,8 @@ jobs:
         if-no-files-found: ignore
     - name: Save Java dependency downloads
       continue-on-error: true
-      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha)
-        && steps.java-downloads.outputs.key != '' }}
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key
+        != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-scans
@@ -627,9 +651,12 @@ jobs:
     needs:
     - ui
     - trigger-package-sdk
+    - examples
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
+      MAVEN_OPTS: -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=2 -Daether.connector.http.retryHandler.interval=60000 -Daether.connector.http.retryHandler.intervalMax=300000
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
@@ -642,11 +669,12 @@ jobs:
         path: .
     - name: Restore Java dependency downloads
       id: java-downloads
-      if: ${{ !inputs.development_source }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-java
         seed: 'true'
+        enabled: ${{ !inputs.development_source }}
+        seed-artifact: java-downloads-examples
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -716,10 +744,22 @@ jobs:
           tool-sdk/java-sdk/*/build/libs/
         retention-days: 1
         if-no-files-found: error
+    - name: Forward completed Java dependency downloads
+      run: python tools/ci/java_dependency_seed.py create --home "${GRADLE_USER_HOME:-$HOME/.gradle}"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: java-downloads-java
+        path: |
+          build/trigger-package-sdk/gradle-cache.tar.gz
+          build/java-dependency-seed.json
+        retention-days: 1
+        compression-level: 0
+        if-no-files-found: error
+        overwrite: true
     - name: Save Java dependency downloads
       continue-on-error: true
-      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha)
-        && steps.java-downloads.outputs.key != '' }}
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key
+        != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-java
@@ -730,10 +770,13 @@ jobs:
     - ui
     - starter-jvm
     - trigger-package-sdk
+    - java
     runs-on: ubuntu-24.04
     env:
       TOOLGATE_BUILD: ${{ inputs.build_number || 'local' }}
       GRADLE_USER_HOME: ${{ github.workspace }}/.dev/core-mcp-gradle
+      GRADLE_OPTS: -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false
+      MAVEN_OPTS: -Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=2 -Daether.connector.http.retryHandler.interval=60000 -Daether.connector.http.retryHandler.intervalMax=300000
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       with:
@@ -746,12 +789,13 @@ jobs:
         path: .
     - name: Restore Java dependency downloads
       id: java-downloads
-      if: ${{ !inputs.development_source }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-core-mcp
         seed: 'true'
         gradle-home: ${{ env.GRADLE_USER_HOME }}
+        enabled: ${{ !inputs.development_source }}
+        seed-artifact: java-downloads-java
     - name: Select installed Java 21
       run: python3 tools/ci/select_java.py
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -826,10 +870,22 @@ jobs:
         path: build/core-mcp/
         retention-days: 1
         if-no-files-found: error
+    - name: Forward completed Java dependency downloads
+      run: python tools/ci/java_dependency_seed.py create --home "${GRADLE_USER_HOME:-$HOME/.gradle}"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: java-downloads-core-mcp
+        path: |
+          build/trigger-package-sdk/gradle-cache.tar.gz
+          build/java-dependency-seed.json
+        retention-days: 1
+        compression-level: 0
+        if-no-files-found: error
+        overwrite: true
     - name: Save Java dependency downloads
       continue-on-error: true
-      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha)
-        && steps.java-downloads.outputs.key != '' }}
+      if: ${{ always() && !cancelled() && !inputs.development_source && (inputs.source_sha == '' || inputs.source_sha == github.sha) && steps.java-downloads.outputs.key
+        != '' }}
       uses: ./.github/actions/java-dependency-cache
       with:
         scope: foundation-core-mcp

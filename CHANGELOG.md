@@ -2,6 +2,11 @@
 
 ## 1.0.0-dev.1
 
+- Reduce Maven Central traffic through sequential Java dependency work, an
+  initial declared-classpath preparation pass and verified cache checkpoints.
+  Reuse built Core MCP packages in native runtime tests and apply bounded 429
+  backoff while preserving compiler/test failures and all qualification gates.
+
 - Retain compiled production profiles, binaries, packages and smoke fixtures
   through explicit build, package and verification stages. Reuse exact image
   archives for every runtime gate and publication; reject missing artifacts

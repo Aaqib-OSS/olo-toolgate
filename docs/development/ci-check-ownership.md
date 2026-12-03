@@ -2,9 +2,11 @@
 
 `ci.yml` owns automatic validation. `ci-manual.yml` calls the same reusable stages
 for explicit operator validation, bypassing admission. In automatic CI, admission and preflight run once;
-foundation, the six native platform jobs, instrumented coverage and scoped
-diagnostics run in parallel. The production build waits for all of them in
-automatic and manual CI. Foundation and images each run one job per gate group; their final
+foundation and scoped diagnostics start after preflight. Within foundation,
+dependency-heavy Java work follows `trigger-package-sdk → examples → java →
+core-mcp → scans`. Native builds and instrumented coverage wait for foundation;
+the six native platforms still run in parallel. The production build waits for
+all of them in automatic and manual CI. Foundation and images each run one job per gate group; their final
 `foundation / check` and `images / verify` jobs are the release gates and pass only
 when every group passed. Main CI does not publish development releases. Manual development
 publication selects any source branch; product publication retains its separate
@@ -52,10 +54,15 @@ application before the separate published-contract proof, then builds and
 captures the distinct `quickstart` profile. Its `compiled-java` tar preserves
 both applications and the JSON SDK distribution. The examples job retains the
 built SDK repository, and its checked tool archives supply the image catalog.
-Java, examples, Core MCP and scans also wait for the trigger SDK producer's
-prepared dependency seed. All Java download caches use the
-[common cache setup](gradle.md#ci-dependency-reuse); each job retains its own
-additional downloads, including after failed checks.
+The initial trigger SDK producer also resolves declared application, SDK, example,
+bot and Core MCP Java classpaths without executing their tests. The existing
+offline trigger matrix preparation and all actual qualification gates remain.
+Each Java job forwards its completed dependency cache to the next one, with a
+source/run receipt and archive hash. Coverage and initial image fixture compilation
+consume the last Core MCP checkpoint. Native runtime qualification validates and
+uses the actual built Core MCP packages instead of building them again. All
+cross-run Java download caches use the [common cache setup](gradle.md#ci-dependency-reuse);
+each job retains additional downloads, including after failed checks.
 `images / build` imports these required same-run outputs. One musl release build
 supplies Gateway, Tool Host and CLI to every production image. This job also
 prepares the registry, Python environments, all six production image candidates,

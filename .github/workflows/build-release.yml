@@ -87,7 +87,7 @@ jobs:
       source_sha: ${{ needs.select.outputs.commit }}
       build_number: ${{ needs.select.outputs.build }}
   clients:
-    needs: [select, preflight]
+    needs: [select, preflight, foundation]
     if: needs.select.outputs.reuse != 'true'
     uses: ./.github/workflows/client.yml
     with:

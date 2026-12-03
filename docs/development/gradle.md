@@ -85,15 +85,40 @@ checks also retain their isolated third-party Maven repository. Locally built
 OLO artifacts, Maven failure markers, Gradle user settings, init scripts,
 credentials and project build outputs are excluded. The Maven SDK test still
 publishes and tests the current SDK. Pull requests read caches without writing;
-selected development-source overlays do not use this setup, and a selected
-source SHA different from the workflow SHA cannot publish these caches.
+selected development-source overlays disable cross-run cache access, and a selected
+source SHA different from the workflow SHA cannot publish these caches. Required
+same-run dependency checkpoints remain available to selected-source builds.
 
-The trigger SDK producer prepares its existing same-run dependency bundle.
-Foundation's Java, examples, Core MCP and license-scan jobs wait for it and
-extract only its Gradle dependency/bootstrap archive after restoring their own
-cache. They do not seed built SDK outputs. Trigger package matrix jobs retain
-their fresh-home, offline checks. The seed covers the producer's dependencies;
-other plugins and classpaths can still require downloads in their owning job.
+The trigger SDK producer prepares the first same-run dependency bundle. It also
+uses `tools/ci/prepare_java_dependencies.py` to resolve declared classpaths in the
+application/SDK root, Java examples, mocked examples, bot tools and registered
+Core MCP Java projects. Resolution uses a dedicated task with configuration cache
+disabled; it does not execute tests or establish application qualification.
+
+Dependency-heavy Java work then runs in the explicit order `trigger-package-sdk
+→ examples → java → core-mcp → scans`. Examples, Java and Core MCP each forward a
+completed dependency/bootstrap checkpoint for the next job. The checkpoint's
+source commit, Actions run and archive hash must match before importing it.
+Coverage and the initial production fixture build consume the last Core MCP
+checkpoint. Native runtime tests consume the same built Core MCP packages as the
+images, validating the SDK version, artifact hashes and archives before use.
+Their Java/Python real-engine assertions remain mandatory.
+
+Consumers first restore their own best-effort cross-run cache, then import the
+required same-run checkpoint. These checkpoints contain downloads and bootstrap
+files, without project outputs, init scripts or credentials. Missing or changed
+checkpoints fail; there is no silent downgrade to an unprepared build. Trigger
+package matrix jobs retain their fresh-home, offline checks. Dynamically selected
+plugins or classpaths can still require downloads; preparation alone does not
+establish that every later Gradle invocation can run offline.
+
+CI caps Gradle workers at two and disables project parallelism for this Java lane
+and coverage. Maven artifact collection uses two threads; its HTTP resolver is
+configured for two retries, a 60-second initial interval and a five-minute
+per-request wait ceiling, honoring server `Retry-After` through the resolver.
+These are per-process limits, not a published safe Maven Central request rate.
+See the [Maven configuration guide](https://maven.apache.org/guides/mini/guide-configuring-maven.html)
+and [HTTP resolver options](https://maven.apache.org/components/resolver-archives/resolver-1.9.22/configuration.html).
 
 All host and Docker seed imports preserve the job's existing resolution
 metadata. Each `metadata-*` directory is an opaque binary store: a seed can
@@ -161,16 +186,20 @@ It does not contact Maven Central or qualify application behavior.
 
 `tools/ci/gradle_build.py` provides the shared recovery used by image builds,
 trigger SDK/package checks, Core MCP Java builds, foundation Java commands
-and the Java SDK/example bootstrap scripts.
+and the Java SDK/example bootstrap scripts and coverage collectors.
 Each foundation command retains its own directory under `build/ci/gradle/`.
 The SDK and example bootstraps use `java-sdk-bootstrap` and
 `java-examples-bootstrap` there; the examples job retains these diagnostic logs
 even when SDK preparation fails. Test execution remains outside this bootstrap
 retry.
-The runner permits three attempts
-total, with 5- and 15-second delays. Verified false-negative metadata retries
-use `--refresh-dependencies`; HTTP 429 retries preserve the existing cache to
-avoid adding revalidation traffic while Central is throttling the runner.
+The runner permits three attempts total. Verified false-negative metadata uses
+5- and 15-second delays and `--refresh-dependencies`. Confirmed HTTP 429 uses
+60- and 180-second backoff plus up to five seconds of jitter. A visible
+`Retry-After` header increases that delay; a requested wait beyond ten minutes
+stops recovery instead of retrying early. Gradle does not always expose response
+headers, so absent/invalid headers use the bounded backoff. HTTP 429 takes
+priority over missing-marker diagnostics: it neither probes POMs independently
+nor refreshes cached dependencies while Central is throttling the runner.
 Only dependency-resolution HTTP 429 responses from Maven Central, or missing
 metadata whose exact coordinates are independently verified in Central POMs,
 qualify. A missing Gradle plugin marker is checked at the configured official
