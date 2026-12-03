@@ -20,6 +20,9 @@ inputs:
   docker:
     description: Also transfer the Control image builder's Gradle cache mount
     default: 'false'
+  docker-cache-id:
+    description: Explicit BuildKit cache mount ID, empty for the Control Dockerfile's default mount
+    default: ''
   seed:
     description: Restore the same-run dependency seed from the trigger SDK producer
     default: 'false'
@@ -46,7 +49,7 @@ runs:
         CACHE_PREFIX: java-downloads-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-${{ inputs.scope }}
         # Short-circuit in save mode: generated Docker files may be unreadable,
         # and the original restore key already identifies this cache entry.
-        DEPENDENCY_HASH: ${{ inputs.mode == 'restore' && hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.lockfile', '**/gradle-artifact.lockfile', '**/pom.xml', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '.github/actions/java-dependency-cache/action.yml', 'tools/ci/docker_gradle_cache.py') || '' }}
+        DEPENDENCY_HASH: ${{ inputs.mode == 'restore' && hashFiles('**/*.gradle.kts', '**/*.gradle', '**/gradle.lockfile', '**/gradle-artifact.lockfile', '**/pom.xml', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '.github/actions/java-dependency-cache/action.yml', 'tools/ci/docker_gradle_cache.py', 'tools/ci/gradle_cache_seed.py') || '' }}
         CACHE_GRADLE_HOME: ${{ inputs.gradle-home }}
         CACHE_MAVEN_REPOSITORY: ${{ inputs.maven-repository }}
         CACHE_DOCKER: ${{ inputs.docker }}
@@ -101,9 +104,9 @@ runs:
         CACHE_GRADLE_HOME: ${{ inputs.gradle-home }}
         SEED_DIRECTORY: ${{ runner.temp }}/java-dependency-seed
       run: |
-        CACHE_GRADLE_HOME="${CACHE_GRADLE_HOME/#\~/$HOME}"
-        mkdir -p "$CACHE_GRADLE_HOME"
-        tar -xzf "$SEED_DIRECTORY/trigger-package-sdk/gradle-cache.tar.gz" -C "$CACHE_GRADLE_HOME"
+        python3 tools/ci/gradle_cache_seed.py \
+          --archive "$SEED_DIRECTORY/trigger-package-sdk/gradle-cache.tar.gz" \
+          --target "$CACHE_GRADLE_HOME"
     - name: Download Quickstart dependency snapshot from this run
       id: image-seed
       if: inputs.mode == 'restore' && inputs.image-seed == 'true'
@@ -120,21 +123,24 @@ runs:
         CACHE_GRADLE_HOME: ${{ inputs.gradle-home }}
         IMAGE_SEED_DIRECTORY: ${{ runner.temp }}/quickstart-java-downloads
       run: |
-        CACHE_GRADLE_HOME="${CACHE_GRADLE_HOME/#\~/$HOME}"
-        mkdir -p "$CACHE_GRADLE_HOME" build/ci/docker-gradle-cache
-        tar -xzf "$IMAGE_SEED_DIRECTORY/quickstart-java-downloads.tar.gz" -C build/ci/docker-gradle-cache
-        tar -xzf "$IMAGE_SEED_DIRECTORY/quickstart-java-downloads.tar.gz" -C "$CACHE_GRADLE_HOME"
+        python3 tools/ci/gradle_cache_seed.py \
+          --archive "$IMAGE_SEED_DIRECTORY/quickstart-java-downloads.tar.gz" \
+          --target build/ci/docker-gradle-cache --target "$CACHE_GRADLE_HOME"
     - name: Seed Docker Gradle cache mount
       if: inputs.mode == 'restore' && inputs.docker == 'true'
       shell: bash
       continue-on-error: true
-      run: python3 tools/ci/docker_gradle_cache.py restore
+      env:
+        DOCKER_GRADLE_CACHE_ID: ${{ inputs.docker-cache-id }}
+      run: python3 tools/ci/docker_gradle_cache.py restore --cache-id "$DOCKER_GRADLE_CACHE_ID"
     - name: Export Docker downloads, including after build failure
       id: docker-export
       if: always() && inputs.mode == 'save' && inputs.docker == 'true'
       shell: bash
       continue-on-error: true
-      run: python3 tools/ci/docker_gradle_cache.py save
+      env:
+        DOCKER_GRADLE_CACHE_ID: ${{ inputs.docker-cache-id }}
+      run: python3 tools/ci/docker_gradle_cache.py save --cache-id "$DOCKER_GRADLE_CACHE_ID"
     - name: Archive Quickstart downloads with bootstrap permissions intact
       id: image-archive
       if: always() && inputs.mode == 'save' && inputs.publish-image-seed == 'true' && steps.docker-export.outcome == 'success'
