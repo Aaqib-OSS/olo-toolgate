@@ -30,6 +30,16 @@ class LocalCiTests(unittest.TestCase):
         self.assertIn('3.10', matrix['reason'])
         self.assertNotIn(matrix['id'], local.replayable_jobs(rows))
 
+    def test_artifacthub_registry_publication_is_not_replayed(self):
+        rows = local.inventory(self.workflows)
+        metadata = next(row for row in rows if row['id'] == 'artifacthub.metadata')
+        self.assertEqual(metadata['kind'], 'publication')
+        self.assertNotIn(metadata['id'], local.replayable_jobs(rows))
+        code, report, called = self.run_mocked(['artifacthub.metadata'])
+        self.assertFalse(called)
+        self.assertFalse(report['passed'])
+        self.assertNotEqual(code, 0)
+
     def test_replayable_selection_follows_inventory_without_a_second_job_list(self):
         rows = local.inventory(self.workflows)
         rows.append(dict(id='future.validation', kind='replay'))
