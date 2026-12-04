@@ -165,7 +165,7 @@ class SameRunReleaseTests(unittest.TestCase):
                      patch.object(development_source,'load',return_value=selected), \
                      patch.object(development,'run') as execute, \
                      patch('tools.release.olo_chart.verify') as verify_olo_chart, \
-                     patch('tools.release.olo_chart.publish',return_value='oci://ghcr.io/owner/charts/olo:'+version) as publish_olo_chart, \
+                     patch('tools.release.olo_chart.publish',return_value='oci://ghcr.io/owner/charts-dev/olo:'+version) as publish_olo_chart, \
                      patch.object(github_release,'release',return_value=None), \
                      patch.object(github_release,'publish') as publish_release, \
                      patch.object(isolated_images,'verify',return_value=promotion), \
@@ -183,6 +183,9 @@ class SameRunReleaseTests(unittest.TestCase):
                         self.assertEqual(checksum,hashlib.sha256((assets/name).read_bytes()).hexdigest())
                     published=json.loads((assets/'development-release.json').read_text())
                     self.assertEqual(published['images'],core|isolated)
+                    self.assertEqual(published['helm'], 'oci://ghcr.io/owner/charts-dev/olo-toolgate:'+version)
+                    self.assertIn('--env', execute.call_args.args)
+                    self.assertIn('HELM_REGISTRY=oci://ghcr.io/owner/charts-dev', execute.call_args.args)
                     self.assertEqual(published['isolatedJava']['marketplaceAcceptance'],'pending')
                     self.assertEqual(json.loads((assets/'compatibility.json').read_text())['gatewayImage'],core['gateway'])
                     if emit_outputs:

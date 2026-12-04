@@ -111,7 +111,8 @@ def publish(archive, version, *, run, name='olo'):
     archive = Path(archive)
     verify(archive, version, name=name)
     owner = os.environ['GITHUB_REPOSITORY'].split('/')[0].lower()
-    registry = f'oci://ghcr.io/{owner}/charts'
+    from tools.release.chart_registry import registry as chart_registry
+    registry = chart_registry(owner, version)
     run('helm', 'registry', 'login', 'ghcr.io', '--username', os.environ['GITHUB_ACTOR'],
         '--password-stdin', input=os.environ['GH_TOKEN'])
     try:

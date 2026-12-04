@@ -103,7 +103,8 @@ aliases. Production `latest` is unchanged.
 
 - Docker Hub: Control, Gateway, Quickstart, Linux device, secured Linux device and LangGraph runtime.
 - GitHub npm Packages: `@olo-labs/toolgate-contracts`.
-- GitHub OCI: the Helm chart, pinned to this run's images.
+- GitHub OCI: all three Helm charts under `oci://ghcr.io/olo-labs/charts-dev/`,
+  pinned to this run's images. Alpha/beta/RC/stable releases use `charts/`.
 - GitHub prerelease: six native clients/installers (Windows, macOS and Linux, x64
   and ARM64), browser extension, contracts, Rust/PHP/TypeScript packages, Java
   artifacts, every bot configuration's `.olo` bundle, `olo-profiles-<version>.json`,

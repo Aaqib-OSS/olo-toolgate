@@ -42,6 +42,11 @@ fields use that same public release version. For example, final release build
 The four-part `numericVersion` (`2.0.0.123`) is platform metadata for native
 installers, never a container tag or Helm release version. Publication rejects
 identities that substitute that platform value for the public version.
+Development Helm versions publish under `oci://ghcr.io/olo-labs/charts-dev/`;
+alpha/beta/RC/stable versions publish under `oci://ghcr.io/olo-labs/charts/`.
+This applies to `olo-toolgate`, `olo` and `olo-device`, including manual and
+release-line development builds. Container repositories retain their existing
+paths and use exact channel-specific tags or recorded immutable digests.
 
 Examples:
 

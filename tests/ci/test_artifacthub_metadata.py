@@ -24,5 +24,14 @@ class ArtifactHubMetadataTests(unittest.TestCase):
             with self.assertRaises(ValueError):artifacthub.metadata('12345678-1234-4234-8234-123456789abc','owner\nother','owner@example.invalid')
             run.assert_not_called()
 
+    def test_development_chart_is_excluded_from_public_catalog(self):
+        for version in ('2.0.0-dev.123', '2.0.0-dev-branch-fix-x.123'):
+            with self.subTest(version=version), patch.dict(os.environ, GITHUB_REPOSITORY='olo-labs/olo-toolgate'), \
+                    patch.object(artifacthub.subprocess, 'run') as run:
+                with self.assertRaisesRegex(ValueError, 'Development charts'):
+                    artifacthub.publish('12345678-1234-4234-8234-123456789abc',
+                                        'Fixture owner', 'owner@example.invalid', version)
+                run.assert_not_called()
+
 
 if __name__=='__main__':unittest.main()

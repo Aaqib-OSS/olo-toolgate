@@ -286,12 +286,14 @@ def publish():
     images.update(image_publication.publish(run,repo,sha,namespace,IMAGES,metadata['dockerTag'],prepare=prepare_image,
         source_branch=metadata['sourceBranch'],branch_alias='dev-'+metadata['branchAlias']))
     owner=repo.split('/')[0].lower()
+    from tools.release.chart_registry import registry as chart_registry
+    registry=chart_registry(owner,metadata['version'])
     run('docker','run','--rm','--env','GH_TOKEN','--env','GITHUB_ACTOR',
-        '--env','HELM_OWNER='+owner,'--env','HELM_VERSION='+metadata['version'],
+        '--env','HELM_REGISTRY='+registry,'--env','HELM_VERSION='+metadata['version'],
         '-v',str(OUTPUT.resolve())+':/work','-w','/work','--entrypoint','sh','alpine/helm:3.17.3','-c',
         'printf %s "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin && '
-        'helm push "assets/olo-toolgate-${HELM_VERSION}.tgz" "oci://ghcr.io/${HELM_OWNER}/charts"')
-    metadata['helm']='oci://ghcr.io/'+owner+'/charts/olo-toolgate:'+metadata['version']
+        'helm push "assets/olo-toolgate-${HELM_VERSION}.tgz" "$HELM_REGISTRY"')
+    metadata['helm']=registry+'/olo-toolgate:'+metadata['version']
     from tools.release.olo_chart import publish as publish_olo_chart
     metadata['helmOlo']=publish_olo_chart(OUTPUT/'assets'/f'olo-{metadata["version"]}.tgz', metadata['version'], run=run)
     metadata['helmDevice']=publish_olo_chart(OUTPUT/'assets'/f'olo-device-{metadata["version"]}.tgz', metadata['version'], run=run, name='olo-device')

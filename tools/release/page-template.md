@@ -18,9 +18,12 @@ Use the version tag `$version` or a recorded immutable digest. See the [deployme
 
 The Gateway/Control chart remains `olo-toolgate`. The separate `olo` orchestration
 chart adds scalable LangGraph workers, a trigger listener and optional separately deployed Linux devices with
-independent persistent identities. Both are attached as versioned `.tgz` assets;
+independent persistent identities. `olo-device` also installs a device pool separately.
+All three charts are attached as versioned `.tgz` assets;
 published OCI references are recorded in `registry-publication.json` (or the
 development publication manifest). Chart availability is not runtime qualification.
+Development charts use the `charts-dev/` OCI namespace; alpha/beta/RC/stable
+charts use `charts/`. Pin the exact version recorded in the publication manifest.
 Configure installation custody, external services and current runtime grants using
 the [OLO chart guide]($repo/blob/$tag/deploy/helm/olo/README.md).
 

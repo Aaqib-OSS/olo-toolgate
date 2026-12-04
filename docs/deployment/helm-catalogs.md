@@ -9,6 +9,14 @@ The charts use Helm v3 application packages and OCI distribution:
 | `olo` | Control/Gateway, LangGraph workers and trigger listener; devices optional and off by default | `oci://ghcr.io/olo-labs/charts/olo` |
 | `olo-device` | Independent persistent Linux device pool | `oci://ghcr.io/olo-labs/charts/olo-device` |
 
+These are the public alpha/beta/RC/stable release paths. Development versions
+(`-dev.<n>` and `-dev-branch-<branch>.<n>`) use `charts-dev/` instead of `charts/`
+for all three charts. Register only the public release paths in Artifact Hub.
+Container repositories remain shared, with exact channel-specific tags or
+immutable digests. Chart publication metadata records the selected OCI path;
+consumers should pin an explicit version. Existing published artifacts are not
+moved or deleted by this routing change.
+
 Packages contain a README, license/notices, a strict `values.schema.json` with
 field titles/help, example values and optional Rancher `questions.yaml` and
 `app-readme.md` presentation files. `Chart.yaml` provides maintainers, keywords,

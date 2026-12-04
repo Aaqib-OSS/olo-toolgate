@@ -34,6 +34,8 @@ def publish(repository_id, owner_name, owner_email, version, chart='olo'):
         raise ValueError('Invalid GitHub repository owner')
     if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?', version):
         raise ValueError('Supply a published chart version')
+    if re.search(r'-dev(?:[.-])', version):
+        raise ValueError('Development charts are excluded from public catalog ownership publication')
     target = f'ghcr.io/{owner}/charts/{chart}'
     with tempfile.TemporaryDirectory(prefix='toolgate-artifacthub-') as directory:
         folder = Path(directory)

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import yaml
-from tools.release import identity, olo_chart, pipeline
+from tools.release import chart_registry, identity, olo_chart, pipeline
 
 ROOT = Path(__file__).resolve().parents[2]
 HELM = os.environ.get('HELM_BINARY') or shutil.which('helm')
@@ -22,6 +22,74 @@ def release(channel):
 
 
 class ReleaseCoordinateTests(unittest.TestCase):
+    def test_all_chart_publishers_route_development_separately(self):
+        for channel in ('Dev', 'Alpha', 'Beta', 'RC', 'Stable'):
+            info = release(channel)
+            versions = [info['version']]
+            if channel == 'Dev':
+                versions.append('2.0.0-dev-branch-feature-test.123')
+            for version in versions:
+                info = dict(info, version=version)
+                # The core publisher validates full release-line identity; branch
+                # development builds use the development publisher instead.
+                names = ('olo', 'olo-device') if '-dev-branch-' in version else ('olo', 'olo-device', 'olo-toolgate')
+                expected = 'oci://ghcr.io/olo-labs/'+('charts-dev' if channel == 'Dev' else 'charts')
+                self.assertEqual(chart_registry.registry('olo-labs', version), expected)
+                for name in names:
+                    with self.subTest(version=version, name=name), tempfile.TemporaryDirectory() as temporary:
+                        output = Path(temporary)
+                        assets = output/'assets'
+                        assets.mkdir()
+                        archive = assets/f'{name}-{version}.tgz'
+                        archive.write_bytes(b'checked chart')
+                        commands = []
+                        pulled = False
+                        def run(*args, **kwargs):
+                            nonlocal pulled
+                            commands.append(args)
+                            if args[:2] == ('helm', 'pull'):
+                                if not pulled:
+                                    pulled = True
+                                    raise subprocess.CalledProcessError(1, args, stderr='manifest unknown')
+                                (Path(args[-1])/archive.name).write_bytes(archive.read_bytes())
+                        with patch.dict(os.environ, GITHUB_REPOSITORY='olo-labs/olo-toolgate',
+                                        GITHUB_ACTOR='fixture', GH_TOKEN='fixture'), \
+                                patch.object(olo_chart, 'verify'), patch.object(pipeline, 'OUTPUT', output), \
+                                patch.object(pipeline, 'run', side_effect=run), patch.object(pipeline.prepare, 'create_tag'):
+                            if name == 'olo-toolgate':
+                                pipeline.publish_helm(info)
+                            else:
+                                olo_chart.publish(archive, version, run=run, name=name)
+                        self.assertIn(('helm', 'push', str(archive), expected), commands)
+                        pulls = [args[2] for args in commands if args[:2] == ('helm', 'pull')]
+                        self.assertEqual(pulls, [expected+'/'+name]*2)
+
+    def test_chart_registry_rejects_invalid_versions_and_paths(self):
+        for owner, version in (('owner/other', '2.0.0'), ('olo-labs', '2.0.0.123'),
+                               ('olo-labs', '2.0.0-dev.01')):
+            with self.subTest(owner=owner, version=version), self.assertRaises(ValueError):
+                chart_registry.registry(owner, version)
+
+    def test_manual_development_gateway_publisher_uses_development_path(self):
+        from tools.release import manual_development as manual
+        class ReachedGatewayPush(Exception):
+            pass
+        version = '2.0.0-dev-branch-feature-test.123'
+        info = dict(binaryVersion=version, libraryVersion=version, dockerTag=version,
+                    commit='a'*40, sourceBranch='feature/test', branchAlias='feature-test')
+        with tempfile.TemporaryDirectory() as temporary:
+            assets = Path(temporary)
+            (assets/'development-release.json').write_text(json.dumps(info))
+            with patch.object(manual, 'ASSETS', assets), patch.object(manual.development_source, 'verify'), \
+                    patch('tools.release.tool_packages.validate'), patch.object(olo_chart, 'verify'), \
+                    patch.object(manual.image_publication, 'publish', return_value={}), \
+                    patch.object(manual, 'run', side_effect=ReachedGatewayPush) as run, \
+                    patch.dict(os.environ, GITHUB_REPOSITORY='olo-labs/olo-toolgate', DOCKERHUB_NAMESPACE='olo-labs'):
+                with self.assertRaises(ReachedGatewayPush):
+                    manual.publish()
+                self.assertIn('HELM_REGISTRY=oci://ghcr.io/olo-labs/charts-dev', run.call_args.args)
+                self.assertIn('"$HELM_REGISTRY"', run.call_args.args[-1])
+
     def test_invalid_public_versions_stop_before_registry_access(self):
         for publish in (pipeline.publish_images, pipeline.publish_dockerhub, pipeline.publish_helm):
             for version in ('2.0.0.123', '2.0.0-beta.123', '2.0.0+123'):

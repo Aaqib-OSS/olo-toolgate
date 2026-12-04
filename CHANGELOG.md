@@ -2,6 +2,9 @@
 
 ## 1.0.0-dev.1
 
+- Publish development Helm charts under `charts-dev/`, keeping alpha/beta/RC/stable
+  charts under `charts/` for public catalogs. Container paths keep exact version tags.
+
 - Add the separate `olo` Helm chart, composing Gateway/Control with scalable
   LangGraph workers, a trigger admission listener and persistent Linux device
   ordinals with private container engines. Keep model-router network/trust

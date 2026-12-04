@@ -164,9 +164,11 @@ def publish():
             images[component]=reference
             outputs.extend((component+'_image='+image,component+'_digest='+reference.split('@')[1]))
     finally:shared.run('docker','logout','ghcr.io')
+    from tools.release.chart_registry import registry as chart_registry
+    registry = chart_registry(owner, version)
     shared.run('helm','registry','login','ghcr.io','--username',actor,'--password-stdin',input=token)
     try:
-        shared.run('helm','push',str(assets/f'olo-toolgate-{version}.tgz'),f'oci://ghcr.io/{owner}/charts')
+        shared.run('helm','push',str(assets/f'olo-toolgate-{version}.tgz'),registry)
     finally:shared.run('helm','registry','logout','ghcr.io')
     from tools.release.olo_chart import publish as publish_olo_chart
     metadata['helmOlo'] = publish_olo_chart(assets/f'olo-{version}.tgz', version, run=shared.run)
