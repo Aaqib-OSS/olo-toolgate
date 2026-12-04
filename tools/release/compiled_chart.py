@@ -6,11 +6,13 @@ from pathlib import Path, PurePosixPath
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
 
 def namespace(value):
@@ -29,6 +31,8 @@ def prepare(registry):
     if count != 1:
         raise ValueError('The chart must declare its image registry')
     path.write_text(text, encoding='utf-8')
+    from tools.release.chart_metadata import stamp
+    stamp(output, yaml.safe_load((output/'Chart.yaml').read_text())['version'], registry=registry)
     return output
 
 

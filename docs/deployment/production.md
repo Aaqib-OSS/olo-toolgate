@@ -24,6 +24,12 @@ Use the [Helm chart](../../deploy/helm/olo-toolgate/README.md) or
 [Control settings](../control-plane/configuration.md) and
 [Gateway settings](../gateway/configuration.md). Validate chart values against the
 checked-in schema and render before applying.
+The separate [OLO orchestration chart](../../deploy/helm/olo/README.md) composes
+Gateway/Control with LangGraph workers, a trigger listener and optional Linux devices. The default core is unprivileged.
+The separate olo-device chart requires dedicated Linux scheduling
+and explicit admission policy. Configure model-router connectivity in Helm;
+model deployments and ordered selection remain in ToolGate Admin. Installing or
+scaling manifests does not qualify package deployment or trigger execution.
 
 Run [execution checks](../operations/execution-guide.md), then rehearse outage,
 revocation, upgrade and [signed recovery](../enterprise-access-control/operations.md)

@@ -997,6 +997,12 @@ jobs:
           chart="$(python tools/release/compiled_chart.py prepare --namespace "$DEVELOPMENT_IMAGE_REGISTRY")"
         fi
         helm package "$chart" --destination build/release
+        olo_registry=ghcr.io/olo-labs
+        if [ "$DEVELOPMENT_SOURCE" = true ]; then
+          olo_registry="$DEVELOPMENT_IMAGE_REGISTRY"
+        fi
+        python tools/release/olo_chart.py package --version "$(cat VERSION)" --registry "$olo_registry" --destination build/release
+        python -m unittest discover -s tests/ci -p test_olo_chart.py -v
         if [ "$DEVELOPMENT_SOURCE" = true ]; then
           python tools/release/compiled_chart.py verify --namespace "$DEVELOPMENT_IMAGE_REGISTRY" --archive "build/release/olo-toolgate-$(cat VERSION).tgz"
         fi

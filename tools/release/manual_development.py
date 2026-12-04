@@ -148,6 +148,8 @@ def build():
         'package', 'build/manual-development/chart', '--version', info['libraryVersion'],
         '--app-version', version, '--destination', 'build/manual-development/assets')
     (ASSETS/'development-release.json').write_text(json.dumps(info, indent=2)+'\n', encoding='utf-8')
+    run(sys.executable, 'tools/release/olo_chart.py', 'package', '--version', version,
+        '--registry', namespace, '--destination', str(ASSETS))
     checksum_assets(ASSETS)
 
 
@@ -158,6 +160,9 @@ def publish():
     validate(ASSETS,info['binaryVersion'],info['commit'])
     repo = os.environ['GITHUB_REPOSITORY']
     namespace = os.environ.get('DOCKERHUB_NAMESPACE') or os.environ['DOCKERHUB_USERNAME']
+    from tools.release.olo_chart import verify as verify_olo_chart
+    verify_olo_chart(ASSETS/f'olo-{info["libraryVersion"]}.tgz', info['libraryVersion'], namespace)
+    verify_olo_chart(ASSETS/f'olo-device-{info["libraryVersion"]}.tgz', info['libraryVersion'], namespace, name='olo-device')
     images = image_publication.publish(run, repo, info['commit'], namespace,
         {component:(name+':manual-development',name) for component,name in IMAGES.items()},
         info['dockerTag'], source_branch=info['sourceBranch'],
@@ -171,6 +176,9 @@ def publish():
     info.update(images=images, maven='io.github.olo-labs:toolgate-contracts:'+info['libraryVersion'],
                 npm='@olo-labs/toolgate-contracts@'+info['libraryVersion'],
                 helm='oci://ghcr.io/'+owner+'/charts/olo-toolgate:'+info['libraryVersion'])
+    from tools.release.olo_chart import publish as publish_olo_chart
+    info['helmOlo']=publish_olo_chart(ASSETS/f'olo-{info["libraryVersion"]}.tgz', info['libraryVersion'], run=run)
+    info['helmDevice']=publish_olo_chart(ASSETS/f'olo-device-{info["libraryVersion"]}.tgz', info['libraryVersion'], run=run, name='olo-device')
     (ASSETS/'development-release.json').write_text(json.dumps(info, indent=2)+'\n', encoding='utf-8')
     compatibility = ASSETS/'compatibility.json'
     distribution = json.loads(compatibility.read_text(encoding='utf-8'))

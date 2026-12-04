@@ -134,7 +134,7 @@ class ManualSourceTests(unittest.TestCase):
             root = Path(temporary)/'source'; root.mkdir()
             exact = {'VERSION','LICENSE','NOTICE.md','CHANGELOG.md','RELEASE-NOTES.md','Cargo.toml','Cargo.lock',
                      'package.json','build.gradle.kts','package-lock.json','apps/admin-ui/package.json',
-                     'apps/browser-extension/manifest.json','deploy/helm/olo-toolgate/Chart.yaml',
+                     'apps/browser-extension/manifest.json','deploy/helm/olo-toolgate/Chart.yaml','deploy/helm/olo/Chart.yaml','deploy/helm/olo-device/Chart.yaml',
                      'tools/contracts/version.py','tools/contracts/generate.py'}
             names = subprocess.check_output(['git','ls-files','-z'], cwd=ROOT).decode().split('\0')
             for name in names:

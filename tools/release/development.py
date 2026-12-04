@@ -272,6 +272,9 @@ def publish():
             previous=json.loads((Path(temporary)/'development-release.json').read_text())
         if any(previous.get(key)!=metadata[key] for key in ('commit','version','materialDigest')):
             raise ValueError('Existing release uses different source or artifact bytes; refusing registry writes')
+    from tools.release.olo_chart import verify as verify_olo_chart
+    verify_olo_chart(OUTPUT/'assets'/f'olo-{metadata["version"]}.tgz', metadata['version'], namespace)
+    verify_olo_chart(OUTPUT/'assets'/f'olo-device-{metadata["version"]}.tgz', metadata['version'], namespace, name='olo-device')
     from tools.release import images as image_publication
     def prepare_image(component):
         folder=OUTPUT/component
@@ -289,6 +292,9 @@ def publish():
         'printf %s "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin && '
         'helm push "assets/olo-toolgate-${HELM_VERSION}.tgz" "oci://ghcr.io/${HELM_OWNER}/charts"')
     metadata['helm']='oci://ghcr.io/'+owner+'/charts/olo-toolgate:'+metadata['version']
+    from tools.release.olo_chart import publish as publish_olo_chart
+    metadata['helmOlo']=publish_olo_chart(OUTPUT/'assets'/f'olo-{metadata["version"]}.tgz', metadata['version'], run=run)
+    metadata['helmDevice']=publish_olo_chart(OUTPUT/'assets'/f'olo-device-{metadata["version"]}.tgz', metadata['version'], run=run, name='olo-device')
     metadata['images']=images
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as output:

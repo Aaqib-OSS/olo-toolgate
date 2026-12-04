@@ -255,7 +255,7 @@ class ReleaseNotesTests(unittest.TestCase):
         foundation.mkdir(parents=True)
         version = info['version']
         names = {'release.json', 'sbom.cdx.json', 'compatibility.json', 'LICENSE', 'NOTICE.md', 'RELEASE-NOTES.md',
-                 f'olo-toolgate-{version}.tgz', f'olo-toolgate-contracts-{version}.tar.gz',
+                 f'olo-toolgate-{version}.tgz', f'olo-{version}.tgz', f'olo-device-{version}.tgz', f'olo-toolgate-contracts-{version}.tar.gz',
                  f'olo-toolgate-contracts-{version}.crate', f'olo-toolgate-contracts-php-{version}.zip',
                  f'olo-labs-toolgate-contracts-{version}.tgz'}
         names.update(f'toolgate-contracts-{version}{s}' for s in ('.jar', '-sources.jar', '-javadoc.jar', '.pom', '.module'))
