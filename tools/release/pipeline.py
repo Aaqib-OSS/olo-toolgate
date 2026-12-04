@@ -243,6 +243,7 @@ def remote_manifest(target, missing=False):
 
 
 def publish_images(info):
+    identity.validate(info)
     owner = os.environ['GITHUB_REPOSITORY'].split('/')[0].lower()
     token = os.environ['GH_TOKEN']
     run('docker', 'login', 'ghcr.io', '--username', os.environ['GITHUB_ACTOR'], '--password-stdin', input=token)
@@ -288,6 +289,7 @@ def dockerhub_namespace():
 
 
 def publish_dockerhub(info):
+    identity.validate(info)
     namespace = dockerhub_namespace()
     result = {}
     run('docker', 'login', 'docker.io', '--username', os.environ['DOCKERHUB_USERNAME'],
@@ -399,6 +401,7 @@ def publish_npm(info):
 
 
 def publish_helm(info):
+    identity.validate(info)
     owner = os.environ['GITHUB_REPOSITORY'].split('/')[0].lower()
     registry = f'oci://ghcr.io/{owner}/charts'
     archive = OUTPUT/'assets'/f'olo-toolgate-{info["version"]}.tgz'

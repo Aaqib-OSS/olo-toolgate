@@ -36,6 +36,13 @@ reservations are not recycled; gaps are expected. Numbers are allocated per
 base version and shared across release channels. Published stable versions omit
 the counter and cannot be published again with different bytes.
 
+All first-party container tags and all three Helm chart `version`/`appVersion`
+fields use that same public release version. For example, final release build
+123 publishes `2.0.0`, while beta build 123 publishes `2.0.0-beta.123`.
+The four-part `numericVersion` (`2.0.0.123`) is platform metadata for native
+installers, never a container tag or Helm release version. Publication rejects
+identities that substitute that platform value for the public version.
+
 Examples:
 
 - `1.0.0-alpha.1`, `1.0.0-beta.2`, `1.0.0-beta.3`, then `1.0.0-rc.4`, then
