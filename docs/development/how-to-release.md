@@ -237,7 +237,9 @@ Reuse must identify the same release line and trusted original workflow. Its
 source commit, reservation, original successful gates and bundle checksums are
 verified. A foreign line/run or incomplete bundle is rejected. Reuse does not
 allocate a number or rebuild packages. Use **Re-run failed jobs** to continue the
-same build; dispatch a fresh run with no reuse ID for a new release number.
+same build with the original workflow revision. If the publisher needed a workflow
+fix, start a new dispatch on the updated branch with the original build run ID.
+Dispatch with no reuse ID for a new release number.
 
 ## Published outputs
 

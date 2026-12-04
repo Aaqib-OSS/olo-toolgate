@@ -505,8 +505,15 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertEqual(download['with']['run-id'], '${{ needs.select.outputs.buildRun }}')
         steps = jobs['publish']['steps']
         names = [step.get('name') for step in steps]
+        setup = next(index for index, step in enumerate(steps)
+                     if step.get('uses', '').startswith('actions/setup-python@'))
+        install = names.index('Install release Python dependencies')
+        publish = names.index('Validate original build evidence and resume registry publication')
+        self.assertEqual(steps[install]['run'], 'python -m pip install -r tools/release/notes-requirements.txt')
+        self.assertLess(setup, install)
+        self.assertLess(install, publish)
         login = names.index('Log in to GHCR for image attestations')
-        self.assertGreater(login, names.index('Validate original build evidence and resume registry publication'))
+        self.assertGreater(login, publish)
         self.assertLess(login, names.index('Attest Control image'))
         self.assertIn('--password-stdin', steps[login]['run'])
         self.assertEqual(steps[login]['env']['GH_TOKEN'], '${{ github.token }}')
