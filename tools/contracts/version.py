@@ -57,6 +57,19 @@ def expected():
     chart = ROOT/'deploy/helm/olo-toolgate/Chart.yaml'
     outputs[chart] = re.sub(r'^version: .*', f'version: {product}', chart.read_text(encoding='utf-8'), flags=re.M)
     outputs[chart] = re.sub(r'^appVersion: .*', f'appVersion: "{product}"', outputs[chart], flags=re.M)
+    outputs[chart] = re.sub(r'^(  artifacthub\.io/prerelease: ).*',
+                            lambda m: m[1]+'"'+str('-' in product).lower()+'"', outputs[chart], flags=re.M)
+    outputs[chart] = re.sub(r'^(      image: ghcr\.io/olo-labs/olo-toolgate-(?:control|gateway):).*',
+                            lambda m: m[1]+product, outputs[chart], flags=re.M)
+    for name in ('olo', 'olo-device'):
+        target = ROOT/'deploy/helm'/name/'Chart.yaml'
+        text = target.read_text(encoding='utf-8')
+        text = re.sub(r'^version: .*', f'version: {product}', text, flags=re.M)
+        text = re.sub(r'^appVersion: .*', f'appVersion: "{product}"', text, flags=re.M)
+        text = re.sub(r'^  version: .*', f'  version: {product}', text, flags=re.M)
+        text = re.sub(r'^(  artifacthub\.io/prerelease: ).*', lambda m:m[1]+'"'+str('-' in product).lower()+'"', text, flags=re.M)
+        text = re.sub(r'^(      image: ghcr\.io/olo-labs/olo-toolgate-(?:control|gateway|langgraph-runtime|device):).*', lambda m:m[1]+product, text, flags=re.M)
+        outputs[target] = text
     python_project = ROOT/'tool-sdk/python-sdk/pyproject.toml'
     if python_project.is_file():
         core, _, prerelease = product.partition('-')

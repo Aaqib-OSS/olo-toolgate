@@ -2,6 +2,16 @@
 
 ## 1.0.0-dev.1
 
+- Publish development Helm charts under `charts-dev/`, keeping alpha/beta/RC/stable
+  charts under `charts/` for public catalogs. Container paths keep exact version tags.
+
+- Add the separate `olo` Helm chart, composing Gateway/Control with scalable
+  LangGraph workers, a trigger admission listener and persistent Linux device
+  ordinals with private container engines. Keep model-router network/trust
+  settings in Helm and model selection priority in ToolGate Admin. Package and
+  publish the OLO chart separately from the existing `olo-toolgate` chart;
+  target-cluster package/trigger execution qualification remains required.
+
 - Reduce Maven Central traffic through sequential Java dependency work, an
   initial declared-classpath preparation pass and verified cache checkpoints.
   Reuse built Core MCP packages in native runtime tests and apply bounded 429

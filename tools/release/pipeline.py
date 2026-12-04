@@ -107,7 +107,7 @@ def collect(source):
     files = verified_files(foundation)
     version = info['version']
     required = {'release.json', 'sbom.cdx.json', 'compatibility.json', 'LICENSE', 'NOTICE.md', 'RELEASE-NOTES.md',
-                f'olo-toolgate-{version}.tgz', f'olo-toolgate-contracts-{version}.tar.gz',
+                f'olo-toolgate-{version}.tgz', f'olo-{version}.tgz', f'olo-device-{version}.tgz', f'olo-toolgate-contracts-{version}.tar.gz',
                 f'olo-toolgate-contracts-{version}.crate', f'olo-toolgate-contracts-php-{version}.zip',
                 f'olo-labs-toolgate-contracts-{version}.tgz'}
     required.update(f'toolgate-contracts-{version}{suffix}' for suffix in ('.jar', '-sources.jar', '-javadoc.jar', '.pom', '.module'))
@@ -161,6 +161,9 @@ def collect(source):
 def verify_packages(info, assets):
     """Inspect actual package contents, not just their filenames or build claims."""
     version = info['version']
+    from tools.release.olo_chart import verify as verify_olo_chart
+    verify_olo_chart(assets/f'olo-{version}.tgz', version)
+    verify_olo_chart(assets/f'olo-device-{version}.tgz', version, name='olo-device')
     from tools.release.profiles import collect as collect_profiles
     # Verify the collected profile archive bytes, not a rebuild from publication sources.
     with tempfile.TemporaryDirectory() as temporary:
@@ -240,6 +243,7 @@ def remote_manifest(target, missing=False):
 
 
 def publish_images(info):
+    identity.validate(info)
     owner = os.environ['GITHUB_REPOSITORY'].split('/')[0].lower()
     token = os.environ['GH_TOKEN']
     run('docker', 'login', 'ghcr.io', '--username', os.environ['GITHUB_ACTOR'], '--password-stdin', input=token)
@@ -285,6 +289,7 @@ def dockerhub_namespace():
 
 
 def publish_dockerhub(info):
+    identity.validate(info)
     namespace = dockerhub_namespace()
     result = {}
     run('docker', 'login', 'docker.io', '--username', os.environ['DOCKERHUB_USERNAME'],
@@ -396,8 +401,10 @@ def publish_npm(info):
 
 
 def publish_helm(info):
+    identity.validate(info)
     owner = os.environ['GITHUB_REPOSITORY'].split('/')[0].lower()
-    registry = f'oci://ghcr.io/{owner}/charts'
+    from tools.release.chart_registry import registry as chart_registry
+    registry = chart_registry(owner, info['version'])
     archive = OUTPUT/'assets'/f'olo-toolgate-{info["version"]}.tgz'
     run('helm', 'registry', 'login', 'ghcr.io', '--username', os.environ['GITHUB_ACTOR'], '--password-stdin', input=os.environ['GH_TOKEN'])
     try:
@@ -445,7 +452,10 @@ def publish():
     from tools.release import isolated_images
     isolated=isolated_images.verify(OUTPUT/'isolated',info['commit'],info['version'])
     runtime_images=isolated_images.publish(OUTPUT/'isolated',info['commit'],info['version'],dockerhub_namespace())
-    registries = dict(images=publish_images(info), dockerhub={**publish_dockerhub(info),**runtime_images}, maven=publish_maven(info), npm=publish_npm(info), helm=publish_helm(info))
+    from tools.release.olo_chart import publish as publish_olo_chart
+    registries = dict(images=publish_images(info), dockerhub={**publish_dockerhub(info),**runtime_images}, maven=publish_maven(info), npm=publish_npm(info), helm=publish_helm(info),
+                      helmOlo=publish_olo_chart(OUTPUT/'assets'/f'olo-{info["version"]}.tgz', info['version'], run=run),
+                      helmDevice=publish_olo_chart(OUTPUT/'assets'/f'olo-device-{info["version"]}.tgz', info['version'], run=run, name='olo-device'))
     runtime=dict(version=info['version'],sourceCommit=info['commit'],**isolated_images.compatibility(isolated,runtime_images))
     prepare.write_json(release/'demo3-runtime.json',runtime)
     compatibility=json.loads((release/'compatibility.json').read_text())

@@ -36,6 +36,18 @@ reservations are not recycled; gaps are expected. Numbers are allocated per
 base version and shared across release channels. Published stable versions omit
 the counter and cannot be published again with different bytes.
 
+All first-party container tags and all three Helm chart `version`/`appVersion`
+fields use that same public release version. For example, final release build
+123 publishes `2.0.0`, while beta build 123 publishes `2.0.0-beta.123`.
+The four-part `numericVersion` (`2.0.0.123`) is platform metadata for native
+installers, never a container tag or Helm release version. Publication rejects
+identities that substitute that platform value for the public version.
+Development Helm versions publish under `oci://ghcr.io/olo-labs/charts-dev/`;
+alpha/beta/RC/stable versions publish under `oci://ghcr.io/olo-labs/charts/`.
+This applies to `olo-toolgate`, `olo` and `olo-device`, including manual and
+release-line development builds. Container repositories retain their existing
+paths and use exact channel-specific tags or recorded immutable digests.
+
 Examples:
 
 - `1.0.0-alpha.1`, `1.0.0-beta.2`, `1.0.0-beta.3`, then `1.0.0-rc.4`, then
@@ -89,7 +101,7 @@ Existing development workflows remain separate and retain their own credentials/
 Merge the release tooling into main first. Before creating child lines from an
 existing release branch, synchronize these release tooling changes into that
 source line through a reviewed PR. Preparation retains the selected source code;
-it does not copy controller tooling into the source tree. Open **Actions → Prepare release branch**,
+it does not copy controller tooling into the source tree. Open **Actions â†’ Prepare release branch**,
 run the controller on **main**, and choose `source_branch`, `source_commit`
 (`latest` or a full 40-character ancestor SHA), and `action`:
 
@@ -170,7 +182,7 @@ merging the breaking changes. Bring applicable fixes into main as well.
 
 ## Build and optionally publish
 
-Open **Actions → Build and release binaries**, select the target line (for
+Open **Actions â†’ Build and release binaries**, select the target line (for
 example **release/1.x** or **release/1.1.x**), choose
 `build-only` or `build-and-publish`, choose the `channel` (`dev`, `alpha`, `beta`,
 `rc` or `release`; default `dev`), and leave `build_run_id` empty for a new build.
@@ -236,12 +248,24 @@ same build; dispatch a fresh run with no reuse ID for a new release number.
 | `@olo-labs/toolgate-contracts` | GitHub npm Packages |
 | Control, Gateway, Quickstart, device, secured device, LangGraph runtime (`olo-toolgate-langgraph-runtime`) | `ghcr.io/olo-labs/<image>:1.0.0-beta.42` and `docker.io/<namespace>/<image>:1.0.0-beta.42` |
 | Helm chart | `oci://ghcr.io/olo-labs/charts/olo-toolgate:1.0.0-beta.42` |
+| OLO Linux device Helm chart | `oci://ghcr.io/olo-labs/charts/olo-device:1.0.0-beta.42` |
+| OLO orchestration Helm chart | `oci://ghcr.io/olo-labs/charts/olo:1.0.0-beta.42` |
 | Installers, distributions, SDK JARs, all bot `.olo` bundles, standalone `.olotool` packages, bot/tool inventories, SBOMs and manifests | GitHub Release `v1.0.0-beta.42` |
 
 The owner follows the repository owner if this repository is forked. Public npm, crates.io,
 Packagist and Java SDK registry publication are not configured by this pipeline; their checked
 distributions are available as release assets. Installers remain unsigned/not notarized,
 as in the existing native packaging workflow. Provenance does not claim OS code signing.
+
+The new `olo` chart vendors the matching `olo-toolgate` dependency. The foundation
+producer packages all three charts; publication uses those retained archives and records
+`helmOlo` and `helmDevice` separately from the existing `helm` coordinate. Neither chart is renamed
+or substituted for the other. Manual development packaging now requires Helm on
+the authoring host as well as the existing Docker tooling. The OLO image registry
+is selected at build time; model priority stays in published Admin configuration.
+Follow the [OLO chart guide](../../deploy/helm/olo/README.md) for installation and
+the target-cluster package/trigger qualification that release structural checks
+do not execute.
 
 All required registries and attestations must succeed before the GitHub release becomes
 public. Dev/alpha/beta/RC releases are prereleases. npm publication initially uses an immutable build

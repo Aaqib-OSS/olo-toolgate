@@ -153,7 +153,7 @@ class VersionPropagationTests(unittest.TestCase):
             target = Path(temporary)
             exact = {'VERSION','LICENSE','NOTICE.md','CHANGELOG.md','RELEASE-NOTES.md','Cargo.toml','Cargo.lock','package.json','build.gradle.kts',
                      'package-lock.json','apps/admin-ui/package.json','apps/browser-extension/manifest.json','core-mcp/echo/toolgate.json','examples/tool-builder-json/toolgate.json',
-                     'deploy/helm/olo-toolgate/Chart.yaml','tools/contracts/version.py','tools/contracts/generate.py',
+                     'deploy/helm/olo-toolgate/Chart.yaml','deploy/helm/olo/Chart.yaml','deploy/helm/olo-device/Chart.yaml','tools/contracts/version.py','tools/contracts/generate.py',
                      'tool-sdk/python-sdk/pyproject.toml','tool-sdk/python-sdk/src/toolgate/_version.py',
                      'apps/langgraph-runtime/pyproject.toml'}
             names = subprocess.check_output(['git','ls-files','-z'], cwd=ROOT).decode().split('\0')
@@ -354,6 +354,14 @@ class PackageVersionTests(unittest.TestCase):
             tar(f'olo-toolgate-contracts-{version}.crate',{f'olo-toolgate-contracts-{version}/Cargo.toml':f'[package]\nversion = "{version}"\n'})
             tar(f'olo-toolgate-contracts-{version}.tar.gz',{'VERSION':version+'\n'})
             tar(f'olo-toolgate-{version}.tgz',{'olo-toolgate/Chart.yaml':f'version: {version}\nappVersion: "{version}"\n'})
+            tar(f'olo-{version}.tgz', {
+                'olo/Chart.yaml': yaml.safe_dump(dict(name='olo', version=version, appVersion=version,
+                    dependencies=[dict(name='olo-toolgate', alias='core', version=version),dict(name='olo-device',alias='devices',version=version,condition='devices.enabled')])),
+                'olo/values.yaml': yaml.safe_dump(dict(runtime=dict(enabled=True), listener=dict(enabled=True), devices=dict(enabled=False))),
+                'olo/charts/olo-toolgate/Chart.yaml': yaml.safe_dump(dict(version=version, appVersion=version)),
+                'olo/charts/olo-device/Chart.yaml': yaml.safe_dump(dict(version=version, appVersion=version))})
+            tar(f'olo-device-{version}.tgz',{'olo-device/Chart.yaml':yaml.safe_dump(dict(name='olo-device',version=version,appVersion=version)),
+                'olo-device/values.yaml':yaml.safe_dump({'global':dict(imageRegistry='ghcr.io/olo-labs')})})
             tar(f'olo-toolgate-admin-ui-{version}.tar',{'release.json':json.dumps(dict(version=version,contracts=version))})
             with zipfile.ZipFile(assets/f'olo-toolgate-contracts-php-{version}.zip','w') as archive:
                 archive.writestr('src/ContractSet.php',f"public const VERSION = '{version}';")

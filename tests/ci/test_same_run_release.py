@@ -152,6 +152,8 @@ class SameRunReleaseTests(unittest.TestCase):
                 (assets/'compatibility.json').write_text('{}',encoding='utf-8')
                 (assets/'RELEASE-NOTES.md').write_text('Tested release notes',encoding='utf-8')
                 (assets/'sample.olo').write_bytes(b'checked portable bot bytes')
+                (assets/f'olo-{version}.tgz').write_bytes(b'checked OLO chart bytes')
+                (assets/f'olo-device-{version}.tgz').write_bytes(b'checked device chart bytes')
                 evidence=output/'isolated/evidence'
                 for relative in ('sandbox/conformance.json','deployment/conformance.json',
                                  'managed-runtime-image/image.json'):
@@ -162,6 +164,8 @@ class SameRunReleaseTests(unittest.TestCase):
                      patch.object(development,'coordinates',return_value=('owner/repo',self.controller,'owner')), \
                      patch.object(development_source,'load',return_value=selected), \
                      patch.object(development,'run') as execute, \
+                     patch('tools.release.olo_chart.verify') as verify_olo_chart, \
+                     patch('tools.release.olo_chart.publish',return_value='oci://ghcr.io/owner/charts-dev/olo:'+version) as publish_olo_chart, \
                      patch.object(github_release,'release',return_value=None), \
                      patch.object(github_release,'publish') as publish_release, \
                      patch.object(isolated_images,'verify',return_value=promotion), \
@@ -179,6 +183,9 @@ class SameRunReleaseTests(unittest.TestCase):
                         self.assertEqual(checksum,hashlib.sha256((assets/name).read_bytes()).hexdigest())
                     published=json.loads((assets/'development-release.json').read_text())
                     self.assertEqual(published['images'],core|isolated)
+                    self.assertEqual(published['helm'], 'oci://ghcr.io/owner/charts-dev/olo-toolgate:'+version)
+                    self.assertIn('--env', execute.call_args.args)
+                    self.assertIn('HELM_REGISTRY=oci://ghcr.io/owner/charts-dev', execute.call_args.args)
                     self.assertEqual(published['isolatedJava']['marketplaceAcceptance'],'pending')
                     self.assertEqual(json.loads((assets/'compatibility.json').read_text())['gatewayImage'],core['gateway'])
                     if emit_outputs:
@@ -186,7 +193,9 @@ class SameRunReleaseTests(unittest.TestCase):
                                          for name,ref in (isolated|core).items())
                         self.assertEqual(github_output.read_text(),expected)
                     else:self.assertFalse(github_output.exists())
-                    self.assertEqual(execute.call_count,1)  # Registry side effects are mocked; only Helm is requested.
+                    self.assertEqual(execute.call_count,1)  # Existing Gateway chart publisher is retained.
+                    self.assertEqual(verify_olo_chart.call_count,2)
+                    self.assertEqual(publish_olo_chart.call_count,2)
                     development.finalize_development()
                     self.assertEqual(publish_release.call_count,2)
                     self.assertNotIn('finalize',publish_release.call_args.kwargs)

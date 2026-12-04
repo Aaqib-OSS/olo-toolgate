@@ -41,9 +41,16 @@ stopped. Docker can briefly list a stopped container as running.
 | Java request pressure, checkpoint integrity and retry boundaries | `python -m unittest discover -s tests/ci -p test_java_dependency_pressure.py -v` |
 | Zero Trust diagnostic scorecard | [Runner, nonzero results and CI publication](zero-trust-scorecard.md) |
 | Documentation | `make docs` |
+| OLO Helm topology, unique device volumes, router boundaries and publication archives | `python -m unittest discover -s tests/ci -p test_olo_chart.py -v` (requires Helm) |
 
 Use deterministic fixtures for unit tests and real service boundaries for
 integration/E2E checks. Run persistence changes against SQLite and PostgreSQL.
+Release identity, packaging or publishing changes require both the complete
+`tests/ci` suite and the shared Python foundation gate above, with Helm installed.
+Publisher callers and fresh-runner fixtures must carry the full current release
+identity and all required chart archives. Do not disable archive validation to
+repair an incomplete fixture. A passing metadata preflight alone does not verify
+the contract, runtime or package stages.
 Marketplace catalog and package-upload rejection fixtures derive an unsupported
 contract major from the current build, so a release version change cannot make
 the negative fixture supported. These checks require no previous-version support.

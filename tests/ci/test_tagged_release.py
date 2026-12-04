@@ -33,7 +33,7 @@ class TaggedReleaseTests(unittest.TestCase):
         self.assets=self.output/'assets';self.assets.mkdir()
         names=['LICENSE','NOTICE.md','RELEASE-NOTES.md','CHANGELOG.md','compatibility.json',
                'foundation-upgrades.md','gateway-upgrades.md','control-upgrades.md',
-               'sbom.cdx.json','olo-toolgate-1.2.3.tgz','olo-toolgate-contracts-1.2.3.tar.gz']
+               'sbom.cdx.json','olo-toolgate-1.2.3.tgz','olo-1.2.3.tgz','olo-device-1.2.3.tgz','olo-toolgate-contracts-1.2.3.tar.gz']
         names += [f'toolgate-contracts-1.2.3{c}.jar' for c in ('','-sources','-javadoc')]
         for name in names:(self.foundation/name).write_bytes(('checked '+name).encode())
         (self.root/'RELEASE-NOTES.md').write_bytes((self.foundation/'RELEASE-NOTES.md').read_bytes())
@@ -54,6 +54,9 @@ class TaggedReleaseTests(unittest.TestCase):
             'GITHUB_OUTPUT':str(self.root/'outputs.txt')},clear=True)
         environment.start();self.addCleanup(environment.stop)
         tools=patch('tools.release.tool_packages.validate');tools.start();self.addCleanup(tools.stop)
+        olo=patch('tools.release.olo_chart.publish',return_value='oci://ghcr.io/olo-labs/charts/olo:1.2.3')
+        self.olo_publish=olo.start();self.addCleanup(olo.stop)
+        verify_olo=patch('tools.release.olo_chart.verify');verify_olo.start();self.addCleanup(verify_olo.stop)
         tagged.prepare_assets(dict.fromkeys(shared.WORKFLOWS,123))
         for component in shared.IMAGES:
             folder=self.output/component;folder.mkdir()

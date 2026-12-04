@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import yaml
-from tools.release import development, manual_development, pipeline, prepare
+from tools.release import development, identity, manual_development, pipeline, prepare
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -59,7 +59,8 @@ class LangGraphImageReleaseTests(unittest.TestCase):
         self.assertEqual(manual_development.IMAGES['langgraph_runtime'], 'olo-toolgate-langgraph-runtime')
 
     def test_both_registries_check_and_publish_the_runtime_identity(self):
-        info = {'version': '1.0.0-beta.42', 'commit': 'a' * 40}
+        info = dict(schemaVersion=1, **identity.versions('1.0.0', 42, 'Beta'),
+                    sourceBranch='main', sourceCommit='a'*40, commit='a'*40)
         doc = {'Id': 'sha256:checked', 'Config': {'Labels': {
             'org.opencontainers.image.version': info['version'],
             'org.opencontainers.image.revision': info['commit']}}}
