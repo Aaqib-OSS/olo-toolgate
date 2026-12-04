@@ -27,29 +27,38 @@ class SameRunReleaseTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError,'immutable same-run'):
                         development.publication_source({**metadata,field:'substituted'},'c'*40)
 
-    def test_checked_chart_uses_the_publication_registry_without_executing_selected_code(self):
+    def test_development_chart_registry_is_prepared_before_qualification(self):
+        from tools.release import compiled_chart as helm
+        source = helm.ROOT/'deploy/helm/olo-toolgate'
         with tempfile.TemporaryDirectory() as temporary:
-            root=Path(temporary);(root/'assets').mkdir()
-            with tarfile.open(root/'assets/olo-toolgate-3.0.0-dev.1.tgz','w:gz') as archive:
-                raw=b'global:\n  imageRegistry: ghcr.io/olo-labs\n'
-                member=tarfile.TarInfo('olo-toolgate/values.yaml');member.size=len(raw)
-                archive.addfile(member,io.BytesIO(raw))
-            with patch.object(development,'OUTPUT',root),patch.object(development,'run') as execute:
-                development.prepare_development_chart('3.0.0-dev.1','ololab')
-            self.assertIn('imageRegistry: "ololab"',(root/'chart/olo-toolgate/values.yaml').read_text())
-            self.assertEqual(execute.call_count,1)
-            self.assertIn('alpine/helm:3.17.3',execute.call_args.args)
+            root = Path(temporary)
+            import shutil
+            shutil.copytree(source, root/'deploy/helm/olo-toolgate')
+            with patch.object(helm, 'ROOT', root):
+                chart = helm.prepare('ololab')
+            for name in ('values.yaml',):
+                self.assertEqual(yaml.safe_load((chart/name).read_text())['global']['imageRegistry'], 'ololab')
+                self.assertNotEqual((chart/name).read_bytes(), (source/name).read_bytes())
 
-    def test_chart_traversal_is_refused_before_registry_tooling(self):
+    def test_invalid_registry_is_rejected_before_preparing_a_chart(self):
+        from tools.release import compiled_chart as helm
+        with tempfile.TemporaryDirectory() as temporary, patch.object(helm, 'ROOT', Path(temporary)):
+            for registry in ('', '../escape', 'https://private.invalid', 'registry/user'):
+                with self.subTest(registry=registry), self.assertRaisesRegex(ValueError, 'public Docker Hub'):
+                    helm.prepare(registry)
+            self.assertFalse((Path(temporary)/'build').exists())
+
+    def test_chart_traversal_is_rejected_without_extraction(self):
+        from tools.release import compiled_chart
         with tempfile.TemporaryDirectory() as temporary:
-            root=Path(temporary);(root/'assets').mkdir()
-            with tarfile.open(root/'assets/olo-toolgate-3.0.0-dev.1.tgz','w:gz') as archive:
-                member=tarfile.TarInfo('olo-toolgate/../../escaped');member.size=1
-                archive.addfile(member,io.BytesIO(b'x'))
-            with patch.object(development,'OUTPUT',root),patch.object(development,'run') as execute:
-                with self.assertRaisesRegex(ValueError,'Unsafe Helm'): development.prepare_development_chart('3.0.0-dev.1','ololab')
-            execute.assert_not_called()
-            self.assertFalse((root/'escaped').exists())
+            archive = Path(temporary)/'chart.tgz'
+            with tarfile.open(archive, 'w:gz') as output:
+                member = tarfile.TarInfo('olo-toolgate/../../escaped')
+                member.size = 1
+                output.addfile(member, io.BytesIO(b'x'))
+            with self.assertRaisesRegex(ValueError, 'Unsafe Helm'):
+                compiled_chart.verify(archive, '3.0.0-dev.1', 'ololab')
+            self.assertFalse((Path(temporary)/'escaped').exists())
 
     def setUp(self):
         self.controller='c'*40

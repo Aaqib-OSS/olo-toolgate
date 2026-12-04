@@ -65,7 +65,7 @@ class JavaDependencyCacheTests(unittest.TestCase):
 
     def test_every_java_job_uses_the_common_setup_and_failure_save(self):
         expected = {'foundation': {'examples', 'java', 'core-mcp', 'trigger-package-sdk', 'scans'},
-                    'images': {'quickstart', 'control', 'gateway', 'langchain', 'build'}, 'client': {'native'},
+                    'images': {'build'},
                     'quality-summary': {'reports'}}
         scopes = set()
         for workflow, names in expected.items():
@@ -84,7 +84,10 @@ class JavaDependencyCacheTests(unittest.TestCase):
                     self.assertIn('steps.java-downloads.outputs.key', save['if'])
                     self.assertEqual('${{ steps.java-downloads.outputs.key }}', save['with']['key'])
                     if workflow != 'quality-summary':
-                        self.assertIn('!inputs.development_source', restore['if'])
+                        if workflow == 'foundation' and name == 'trigger-package-sdk':
+                            self.assertIn('!inputs.development_source', restore['if'])
+                        else:
+                            self.assertEqual('${{ !inputs.development_source }}', restore['with']['enabled'])
                         self.assertIn('inputs.source_sha == github.sha', save['if'])
                     if workflow == 'foundation' and name != 'trigger-package-sdk':
                         self.assertEqual('true', restore['with']['seed'])
@@ -106,18 +109,17 @@ class JavaDependencyCacheTests(unittest.TestCase):
         # GitHub evaluates step env expressions before the shell starts. Reusing
         # CACHE_KEY in Bash alone cannot prevent a failing hashFiles() call.
         expression = self.config['env']['DEPENDENCY_HASH']
-        self.assertTrue(expression.startswith("${{ inputs.mode == 'restore' && hashFiles("))
+        self.assertTrue(expression.startswith("${{ inputs.enabled == 'true' && inputs.mode == 'restore' && hashFiles("))
         self.assertTrue(expression.endswith(" || '' }}"))
         self.assertEqual('${{ inputs.key }}', self.config['env']['CACHE_KEY'])
 
-    def test_image_jobs_share_quickstart_downloads_before_host_or_docker_bootstrap(self):
+    def test_image_jobs_require_compiled_outputs_instead_of_dependency_caches(self):
         jobs = yaml.safe_load((ROOT/'.github/workflows/images.yml').read_text())['jobs']
-        publish = next(step for step in jobs['quickstart']['steps'] if step.get('with', {}).get('mode') == 'save')
-        self.assertEqual('true', publish['with']['publish-image-seed'])
-        for name in ('control', 'gateway'):
-            self.assertEqual('quickstart', jobs[name]['needs'])
-            restore = next(step for step in jobs[name]['steps'] if step.get('id') == 'java-downloads')
-            self.assertEqual('true', restore['with']['image-seed'])
+        for name, job in jobs.items():
+            if name not in ('build', 'package', 'verify'):
+                self.assertFalse(any(step.get('uses') == ACTION for step in job['steps']))
+                self.assertIn('package', job['needs'])
+        self.assertTrue(any(step.get('with', {}).get('name') == 'compiled-java' for step in jobs['build']['steps']))
         steps = self.action['runs']['steps']
         seed = next(step for step in steps if step.get('name') == 'Seed host and Docker dependency files from Quickstart')
         docker = next(step for step in steps if step.get('name') == 'Seed Docker Gradle cache mount')
@@ -174,13 +176,10 @@ class JavaDependencyCacheTests(unittest.TestCase):
             self.assertNotIn('build/sdk-repo', source)
             self.assertIn("-name '*.part-*'", source)
 
-    def test_langchain_uses_the_package_builds_exact_named_cache(self):
+    def test_langchain_verification_uses_outputs_and_local_source_build_keeps_its_named_cache(self):
         jobs = yaml.safe_load((ROOT/'.github/workflows/images.yml').read_text())['jobs']
-        restore, save = [step for step in jobs['langchain']['steps'] if step.get('uses') == ACTION]
-        for step in (restore, save):
-            self.assertEqual('true', step['with']['docker'])
-            self.assertEqual('toolgate-langchain-gradle', step['with']['docker-cache-id'])
-        self.assertEqual('true', restore['with']['image-seed'])
+        self.assertFalse(any(step.get('uses') == ACTION for step in jobs['langchain']['steps']))
+        self.assertIn('TOOLGATE_LANGCHAIN_PACKAGES', jobs['langchain']['env'])
         package = (ROOT/'examples/langchain/package.Dockerfile').read_text()
         self.assertIn('id=toolgate-langchain-gradle,target=/root/.gradle', package)
         for direction in ('restore', 'save'):

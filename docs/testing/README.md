@@ -37,6 +37,8 @@ stopped. Docker can briefly list a stopped container as running.
 | SDK conformance | [Cases and runner contract](../../tool-sdk/conformance/README.md) |
 | Performance | [Gateway methodology](../gateway/performance.md) |
 | Release checks and scans | [Release process](../development/how-to-release.md) |
+| Production artifact handoff, tamper rejection and phase boundaries | `python -m unittest discover -s tests/ci -p test_production_build.py -v` |
+| Java request pressure, checkpoint integrity and retry boundaries | `python -m unittest discover -s tests/ci -p test_java_dependency_pressure.py -v` |
 | Zero Trust diagnostic scorecard | [Runner, nonzero results and CI publication](zero-trust-scorecard.md) |
 | Documentation | `make docs` |
 

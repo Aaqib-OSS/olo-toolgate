@@ -76,7 +76,7 @@ class AdmissionTests(unittest.TestCase):
                 for name,job in jobs.items():
                     self.assertNotIn('if',job)
                     if name=='coverage':
-                        self.assertEqual(job['needs'],'preflight')
+                        self.assertEqual(job['needs'],'foundation')
                         self.assertEqual(job['uses'],'./.github/workflows/quality-summary.yml')
                         self.assertEqual(job['secrets'],{'SONAR_TOKEN':'${{ secrets.SONAR_TOKEN }}'})
                     else:
@@ -90,8 +90,8 @@ class AdmissionTests(unittest.TestCase):
                 self.assertEqual(jobs[entry]['if'], "github.ref == 'refs/heads/main'" if entry == 'prepare' else "startsWith(github.ref, 'refs/heads/release/')")
                 self.assertNotIn('admission',jobs)
                 if entry=='select':
-                    for name in ('foundation','clients'):
-                        self.assertEqual(jobs[name]['needs'],['select','preflight'])
+                    self.assertEqual(jobs['foundation']['needs'],['select','preflight'])
+                    self.assertEqual(jobs['clients']['needs'],['select','preflight','foundation'])
                     self.assertTrue(jobs['clients']['with']['run_tests'])
                     self.assertTrue(jobs['images']['with']['run_tests'])
                     self.assertEqual(jobs['publish']['environment'],'production-release')

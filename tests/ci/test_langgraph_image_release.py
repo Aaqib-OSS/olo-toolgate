@@ -36,7 +36,8 @@ class LangGraphImageReleaseTests(unittest.TestCase):
             self.assertTrue(Path(source).is_dir() or Path(source).is_file(), source)
         self.assertIn('--read-only', command)
         self.assertEqual('none', command[command.index('--network') + 1])
-        self.assertIn('--target verification', script)
+        self.assertNotIn('docker build', script)
+        self.assertIn('production_build.py load --component langgraph-verification', script)
         self.assertIn('olo-toolgate-langgraph-runtime:verification', command)
 
     def test_image_evidence_is_required_and_manual_build_saves_the_image(self):
@@ -45,13 +46,14 @@ class LangGraphImageReleaseTests(unittest.TestCase):
         self.assertIn('"langgraph-runtime"', jobs['verify']['steps'][0]['run'])
         steps = jobs['langgraph-runtime']['steps']
         script = '\n'.join(step.get('run', '') for step in steps)
-        for required in ('--build-arg VERSION=', '--build-arg REVISION=', '--read-only',
+        for required in ('production_build.py load --component langgraph_runtime', '--read-only',
                          'toolgate_runtime.trigger_listener --help', '-m pip check',
-                         '--severity HIGH,CRITICAL', 'docker save', 'sha256sum'):
+                         '--severity HIGH,CRITICAL', 'sha256sum'):
             self.assertIn(required, script)
         self.assertTrue(any(step.get('with', {}).get('name') == 'langgraph-runtime-evidence' for step in steps))
         manual = '\n'.join(step.get('run', '') for step in jobs['build']['steps'])
-        self.assertIn('olo-toolgate-langgraph-runtime:manual-development', manual)
+        self.assertIn('production_build.py build', manual)
+        self.assertNotIn('manual_development.py build', manual)
         self.assertEqual(development.IMAGES['langgraph_runtime'],
                          ('olo-toolgate-langgraph-runtime:tested', 'olo-toolgate-langgraph-runtime'))
         self.assertEqual(manual_development.IMAGES['langgraph_runtime'], 'olo-toolgate-langgraph-runtime')
