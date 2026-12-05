@@ -311,6 +311,20 @@ try (ToolHarness tools = ToolHarness.builder()
 }
 ```
 
+The [starter test](tool-sdk/cli/starters/java/common/src/test/java/__PACKAGE__/__CLASS__Test.java.tmpl)
+isolates the greeting call:
+
+```java
+try (ToolHarness tools = ToolHarness.builder().global("Greeting", "Hi").build()) {
+    ToolResult result = tools.call("greet", Map.of("name", "Grace"));
+    assertEquals("Hi, Grace", result.output().path("text").asText());
+}
+```
+
+`Greeting` supplies a setting for this test. The map passes `name` to `greet` for
+one call. The assertion reads the returned `text` field and compares it with the
+expected greeting, `Hi, Grace`.
+
 - A route call no exchange answers fails with `ROUTE_REFUSED`, so a test proves exactly which calls a tool makes.
 - `RecordedExchange.fail(...)` injects connection failures, so you can test `OUTCOME_UNKNOWN` handling.
 - Exchanges can live in JSON files (`src/main/resources/exchanges/item-1.json`) and be attached to an `@Example` with `exchanges = "exchanges/item-1.json"`.
