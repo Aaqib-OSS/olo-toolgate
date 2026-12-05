@@ -8,10 +8,16 @@ its referenced configuration and exact `.olotool` tool/trigger archives. No
 README, account/password, private key, model weight or device identity is bundled.
 
 In **OLO Orchestration > Bots**, import `.olo` and select that bot. Resolve every
-item in its persistent red bullet list, which refreshes while selected. Use
-lifecycle actions in order: stage the immutable revision, **Review exact
-revision**, **Provision reviewed packages**, **Prepare reviewed graphs**,
-**Publish reviewed revision**. Refresh lifecycle status after external setup.
+item in its persistent red bullet list, which refreshes while selected. Stage the immutable revision, then use these actions in order:
+
+| Console action | What it does |
+|---|---|
+| **Review exact revision** | Record the review for the selected revision. |
+| **Provision reviewed packages** | Apply its package requirements. The [text-only starter](../../bot/configurations/interactive-summary/README.md) has no tool packages. |
+| **Prepare reviewed graphs** | Prepare the workflow graphs for that revision. |
+| **Publish reviewed revision** | Make the ready revision available for runs. Submit a run separately to see its outcome. |
+
+Refresh lifecycle status after external setup.
 A disabled Publish button means the reviewed revision is not ready; blockers
 explain missing secrets, packages, device state or graph readiness.
 
