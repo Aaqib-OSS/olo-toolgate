@@ -35,6 +35,16 @@ Decorators, context getters, error classes and route APIs follow
 of whether the handler is a coroutine. `device_file_access(write=True)` is the
 Python equivalent of Java's DeviceFileAccess, only for ClientTools.
 
+The [starter’s `hello` handler](../cli/starters/python/common/src/__PYTHON_PACKAGE__/__init__.py.tmpl) declares this example:
+
+```python
+@example(arguments={"name": "World"}, expected_output={"message": "Hello World"})
+```
+
+`arguments` uses the handler parameter name, `name`. `expected_output` uses the
+returned `Greeting` field, `message`. With the default `Prefix` of `Hello`, the
+example checks that calling `hello` with `World` returns `{"message": "Hello World"}`.
+
 Standalone configuration uses the same `TOOLGATE_MODE`, `TOOLGATE_GLOBAL_*`,
 `TOOLGATE_SECRET_*`, `TOOLGATE_DESTINATION_*`, `TOOLGATE_AUTH_*`,
 `TOOLGATE_STATE_DB`, `TOOLGATE_TASK_STORE` and `TOOLGATE_BUSINESS_KEY_RETENTION`
