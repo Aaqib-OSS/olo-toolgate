@@ -43,6 +43,14 @@ bots use `.olo`. Unused standby models survive packaging but confer no authority
 Test a fresh destination with real effects, denied access, trigger delivery and
 revision switching. A schema-valid archive is not execution acceptance.
 
+In a local [interactive-summary](../../bot/configurations/interactive-summary/README.md) build with version
+`1.0.0-guide.local.1`, the profile row’s `configuration` is the source folder
+name and its `workflowId` is the workflow declared inside it. Both are
+`interactive-summary` here. Import the row’s `filename`,
+`interactive-summary-interactive-summary-1.0.0-guide.local.1.olo`.
+Compare the archive’s SHA-256 with the full `sha256` value in **your** row.
+The top-level `sourceCommit` identifies the checkout used for the build.
+
 Continue with [devices](device.md), [models](models.md), [running](run-bots.md)
 and the [SDK guide](../../TOOL-SDK-GUIDE.md).
 
