@@ -103,6 +103,14 @@ class AdmissionTests(unittest.TestCase):
                     self.assertEqual(job['if'],"github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')")
                 self.assertNotIn('admission',jobs)
                 continue
+            if path.name=='artifacthub.yml':
+                # Ownership of existing public charts is independent of RC releases.
+                self.assertEqual(set(events),{'workflow_dispatch'})
+                self.assertEqual(set(jobs),{'metadata'})
+                self.assertNotIn('needs',jobs['metadata'])
+                self.assertEqual(jobs['metadata']['if'], "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.TOOLGATE_CI_ENABLED == 'true'")
+                self.assertEqual(jobs['metadata']['environment'],'production-release')
+                continue
             self.assertEqual(jobs['admission']['uses'],'./.github/workflows/admission.yml')
             def gated(name,seen=None):
                 if name=='admission':return True
