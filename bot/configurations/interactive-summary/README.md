@@ -7,6 +7,12 @@ or [quickstart/configure.sh](quickstart/configure.sh) on Linux/macOS. See the
 
 **New to OLO?** Start with the [beginner walkthrough](#beginner-walkthrough-no-programming-experience-needed) below.
 
+> **Text-only starter scope:** Input is text pasted into **Bot input**, and the run
+> result exposes the generated summary as `result.summary`. This configuration performs
+> no external ticket or file operation. To add capabilities, follow the
+> [bot authoring guide](../../../docs/help/author-bots.md) instead of treating this
+> starter as a tool-connected workflow.
+
 A text-only bot uses `qwen3:0.6b` through the configured agent. It needs
 no device/tool/trigger. QLoRA is declared but not selected for this general agent;
 OpenRouter is unattached standby with no automatic paid fallback.
