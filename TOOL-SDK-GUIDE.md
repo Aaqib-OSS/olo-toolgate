@@ -125,6 +125,12 @@ public class Orders {
 }
 ```
 
+In the `greet` example, `arguments` supplies the caller’s `name` (`Ada`), and
+`expectedOutput` describes the returned record’s `text` (`Hello, Ada`).
+`toolgate check` runs the declared examples and compares the tool’s actual
+output with those expectations. If you change the greeting, this example
+can catch a mismatch even when the code still compiles. See the [Java authoring API](tool-sdk/spec/authoring/java.md).
+
 **The handler.** Parameters annotated with `@Param` become the tool's input schema, in order. `ToolContext` is optional and comes last. The return type becomes the output schema: a record, a POJO, a `Map<String, ?>`, or `ToolResult` when you want to write the MCP `content` yourself. A handler may also return `CompletionStage<R>`.
 
 **`@ServerTool` members you will use most:**
