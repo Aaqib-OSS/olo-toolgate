@@ -34,6 +34,7 @@ POLICY = {
     'create-release-branch.prepare': 'publication',
     'build-release.select': 'publication',
     'build-release.collect': 'artifacts',
+    'build-release.claim': 'publication',
     'build-release.publish': 'publication',
     'admission.admit': 'admission',
     # A read-only PR gate requires hosted base/head event SHAs; its policy is

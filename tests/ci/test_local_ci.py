@@ -340,10 +340,12 @@ class LocalCiTests(unittest.TestCase):
         self.assertTrue(any(row['status'] == 'not-selected' for row in report['jobs']))
 
     def test_selecting_publication_never_executes_it(self):
-        code, report, calls = self.run_mocked(['release-images.publish'])
-        self.assertEqual(code, 2)
-        self.assertEqual(calls, [])
-        self.assertFalse(report['passed'])
+        for job in ('release-images.publish', 'build-release.claim'):
+            with self.subTest(job=job):
+                code, report, calls = self.run_mocked([job])
+                self.assertEqual(code, 2)
+                self.assertEqual(calls, [])
+                self.assertFalse(report['passed'])
 
     def test_command_failure_is_recorded(self):
         code, report, _ = self.run_mocked(['preflight.metadata'], failure=True)
