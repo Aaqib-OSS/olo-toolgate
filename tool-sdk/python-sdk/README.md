@@ -49,6 +49,19 @@ Use `call(local_name, arguments)`, `result.output`, `result.error_code`,
 `route_calls()` and `run_examples(project_root)`. Test routes always use recorded
 exchanges and never resolve credentials or contact an upstream.
 
+The generated [starter test](../cli/starters/python/common/tests/test_tools.py.tmpl) imports the tool module as `tools`.
+Inside its `unittest.TestCase` method:
+
+```python
+with ToolHarness([tools]) as harness:
+    result = harness.call("hello")
+    self.assertEqual({"message": "Hello World"}, result.output)
+```
+
+Calling `hello` without arguments uses the default name `World`. If the returned
+`message` differs, `unittest` reports `FAIL: test_hello` and shows the expected and
+actual values at the assertion in `tests/test_tools.py`.
+
 Packaging emits one `artifacts/tool.pyz` containing the tool, SDK and generated
 index, then delegates archive validation and digests to the Rust packager.
 The executable works with only its declared Python interpreter. Third-party
