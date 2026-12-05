@@ -51,6 +51,13 @@ variants of one workflow do not alias an immutable version in the same build.
 Choose a new `--version` after editing a previously imported configuration;
 an existing immutable workflow version cannot be overwritten with different
 content. Use the matching `--version` when running the local acceptance helper.
+In [the summary profile](../../bot/configurations/interactive-summary/bot.json), `profileId`, the workflow `id` and its
+`workflowGroupId` all use `interactive-summary`. Its entry agent
+`interactive-summarizer` belongs to `interactive-summary-agents` in
+[the referenced configuration](../../bot/configurations/interactive-summary/referenced-config.json). Rename those
+bot-owned IDs and their references together in an independent copy. Keep the
+provider’s model ID `qwen3:0.6b` when the copy uses the same local model.
+
 Keep shared ToolGate tool IDs in the same primary tool group; independently
 owned bot model groups/deployments need distinct IDs. Agent `outputSchema` is
 used for finish-result decoding and validation before downstream file nodes.
