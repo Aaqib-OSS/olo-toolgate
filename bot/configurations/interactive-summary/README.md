@@ -53,7 +53,11 @@ never the model secret or weights; use the two central guides on a new system.
 
 Model-group/deployment identifiers in this bot are prefixed with `interactive-summary-`
 to keep its independently published configuration separate from other bots.
-The provider model IDs and ordered routing are unchanged.
+In [bot.json](bot.json), `interactive-summarizer` selects `interactive-summary-general-models`.
+That group’s `deploymentIds` contains only `interactive-summary-local-lightweight`,
+which uses `qwen3:0.6b`. The OpenRouter deployment belongs to the separate
+`interactive-summary-premium-standby` group (`standby: true`). The summary
+agent’s group has no route to that deployment.
 
 ## Beginner walkthrough: no programming experience needed
 
