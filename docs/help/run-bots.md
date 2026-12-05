@@ -24,6 +24,12 @@ supplied configuration. Current runtime authority governs every tool/model call.
 when their watcher sees a new matching file. Check run observations/results and
 the configured output files. Never resend an unknown write outcome blindly.
 
+For example, suppose you paste “The trial starts Monday” into the
+[text-only summary bot](../../bot/configurations/interactive-summary/README.md).
+Queued and running entries in **Execution progress** tell you the state of the
+run. After **Run succeeded**, look in **Result** for `result.summary`, which
+might read “Trial starts Monday.” These values are illustrative.
+
 For a text-only multi-agent run, use
 [`multiagent-incident`](../../bot/configurations/multiagent-incident/README.md).
 Its README supplies the exact incident input. The first agent classifies it;
