@@ -22,6 +22,13 @@ Factories are installed trusted code; JSON is data, never an import/eval escape.
 `olo.json-graph` supports value/agent/model/tool nodes, branches, static parallel
 joins and bounded loops.
 
+In [interactive-summary/bot.json](../../bot/configurations/interactive-summary/bot.json), a finish result has one required
+field, `summary`: a string from 1 to 4096 characters. `additionalProperties: false`
+rejects extra fields. For example, `{"summary":"Ready for review."}` fits that
+shape. If you change it, keep the agent definition’s `outputSchema`, the
+workflow’s `resultSchema` and its `graph.config.outputSchema` in agreement.
+The graph forwards the agent’s result to the workflow output.
+
 Expressions include `$path`, `$literal`, comparison/boolean/add operations and
 `$json` (canonical JSON text for a confirmed result). A value node can construct
 a messages list, whose `$path` supplies a model node. Model nodes return
