@@ -17,6 +17,12 @@ A text-only bot uses `qwen3:0.6b` through the configured agent. It needs
 no device/tool/trigger. QLoRA is declared but not selected for this general agent;
 OpenRouter is unattached standby with no automatic paid fallback.
 
+[The package manifest](package-build.json) contains `"packages": []`, and
+[the trigger connections file](trigger-connections.json) contains `[]`. You
+start this workflow manually, paste its input and read the summary in the
+console. It needs no tool archive, watcher or device file. The selected model
+must still be ready, and the caller needs current permission to run the bot.
+
 Start with the centralized [device setup/update guide](../../../docs/help/device.md)
 and [model setup/update guide](../../../docs/help/models.md). Also read
 [import/publish/run](../../../docs/help/run-bots.md),
