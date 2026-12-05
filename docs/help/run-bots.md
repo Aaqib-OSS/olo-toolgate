@@ -31,6 +31,11 @@ the second uses the triage plus original incident to write a handover. Both use
 local Qwen3. The second agent is explicitly eligible for delegated invocation;
 entry eligibility alone does not enable a subsequent graph handoff.
 
+If a [text-only submission](../../bot/configurations/interactive-summary/README.md) loses its connection:
+
+1. Keep its run dialog open. If it shows a run ID and progress stops loading, choose **Resume progress** to read more events for that run.
+2. If the dialog says submission status is unknown and has no run ID, choose **Check same submission**. It reuses the original input and submission key so you can recover the run without starting another.
+
 Distinct bot IDs can coexist. `hotswap-demo-a/b` intentionally share
 `hotswap-demo`: publishing B replaces that bot's revision. It does not recreate
 containers, change users or move A's files. Admitted runs remain pinned to A;
