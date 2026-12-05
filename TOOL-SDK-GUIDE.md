@@ -97,6 +97,17 @@ orders/
 └── README.md
 ```
 
+Follow `greet` through the generated project:
+
+| Step | Where to look | What to do |
+|---|---|---|
+| Method | `@ServerTool(name = "greet", ...)` in the starter class | Edit the annotated method to change the tool. |
+| Unit test | `greetUsesTheGreetingGlobal` in the starter test class | Edit or run the assertion for the returned greeting. |
+| Descriptor | `META-INF/toolgate/tools/greet.json` in the compiled JAR | Inspect the generated inputs and output. Change their declarations in the source. |
+| Package | `build/toolgate/orders-0.1.0.olotool` | Inspect the archive built by `toolgate pack`. Rebuild it after editing the source. |
+
+The [starter build](tool-sdk/cli/starters/java/gradle/build.gradle.kts.tmpl) applies the SDK plugin and pins descriptor generation.
+
 Then:
 
 ```sh
