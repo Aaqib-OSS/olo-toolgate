@@ -412,6 +412,28 @@ class OriginalBuildGateTests(unittest.TestCase):
 
 
 class ImmutablePublicationTests(unittest.TestCase):
+    def test_only_a_verified_original_bundle_can_claim_a_release_line_version(self):
+        attempt = dict(release(), branch='release/1.x', prepareRun='200')
+        info = dict(attempt, commit=PREPARED, buildRun='200')
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(pipeline, 'OUTPUT', Path(temporary)), \
+                patch.object(pipeline, 'validate_bundle', return_value=info), \
+                patch.object(pipeline, 'verify_run', side_effect=ValueError('Missing verification')) as verify, \
+                patch.object(prepare, 'create_tag') as create, patch.object(prepare, 'claim') as claim, \
+                patch.dict(os.environ, GITHUB_RUN_ID='200', GITHUB_SHA=PREPARED):
+            with self.assertRaisesRegex(ValueError, 'Missing verification'):
+                pipeline.claim_verified_bundle()
+            create.assert_not_called()
+            claim.assert_not_called()
+            receipt = Path(temporary)/'assets/build-manifest.json'
+            receipt.parent.mkdir()
+            receipt.write_text(json.dumps(dict(controllerCommit=PREPARED)), encoding='utf-8')
+            verify.side_effect = None
+            verify.return_value = dict(head_sha=PREPARED)
+            pipeline.claim_verified_bundle()
+            verify.assert_called_with('200', collected=True, require_claim=False)
+            create.assert_called_once_with(info['preparedTag'], PREPARED, attempt)
+            claim.assert_called_once_with(PREPARED, info, '')
     def test_publish_uses_prepared_identity_after_branch_advances(self):
         info = dict(release(), commit=PREPARED)
         with patch.object(prepare, 'tag', return_value=(PREPARED, info)) as tag, \
@@ -494,7 +516,12 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertEqual((channel['options'], channel['default']), (['dev', 'alpha', 'beta', 'rc', 'release'], 'dev'))
         self.assertNotIn('channel', prepare_workflow['on']['workflow_dispatch']['inputs'])
         self.assertEqual(jobs['select']['if'], "startsWith(github.ref, 'refs/heads/release/')")
-        self.assertIn('needs.collect.result', jobs['publish']['if'])
+        self.assertEqual(jobs['claim']['needs'], ['select', 'collect'])
+        self.assertEqual(jobs['collect']['permissions']['contents'], 'read')
+        self.assertEqual(jobs['claim']['permissions'], {'contents': 'write', 'actions': 'read'})
+        self.assertEqual(jobs['claim']['steps'][-1]['run'],
+                         'python tools/release/pipeline.py claim-verified-bundle')
+        self.assertIn('needs.claim.result', jobs['publish']['if'])
         for name in ('foundation','clients','images'):
             self.assertEqual(jobs[name]['with']['source_sha'], '${{ needs.select.outputs.commit }}')
             self.assertNotIn('secrets', jobs[name])

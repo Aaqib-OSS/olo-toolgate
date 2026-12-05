@@ -250,7 +250,8 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertEqual(json.loads((destination/'release-notes/contributors.json').read_text())['version'], self.version)
 
     def test_prepared_collection_includes_contributors_before_bundle_checksums(self):
-        info = dict(version='0.1.0-beta.42', commit='a'*40, sourceCommit='b'*40, buildRun='123')
+        info = dict(version='0.1.0-beta.42', branch='release/0.x', commit='a'*40, sourceCommit='b'*40,
+                    buildRun='123')
         foundation = self.root/'build/release-evidence/foundation/build/release'
         foundation.mkdir(parents=True)
         version = info['version']
