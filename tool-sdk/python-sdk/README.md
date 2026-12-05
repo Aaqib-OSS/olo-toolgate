@@ -18,6 +18,14 @@ toolgate dev --http 127.0.0.1:8080
 toolgate pack
 ```
 
+For the `orders` command above, `toolgate init` generates these paths:
+
+| File | What to edit |
+|---|---|
+| [`pyproject.toml`](../cli/starters/python/common/pyproject.toml.tmpl) | Project metadata and the SDK package list. The starter already declares `example_orders`. |
+| `src/example_orders/__init__.py` | Add the pure handler beside `hello` and declare its example. |
+| `tests/test_tools.py` | Add a harness test that calls the handler and checks the returned value. |
+
 The CLI selects the project's `.venv` interpreter, `TOOLGATE_PYTHON`, or Python
 on PATH. Direct equivalents are `python -m toolgate check`, `dev`, `stage`,
 and `pack`. The Python console command is `toolgate-python-sdk`; `toolgate`
