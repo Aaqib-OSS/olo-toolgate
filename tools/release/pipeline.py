@@ -66,7 +66,7 @@ def verify_source(source, info):
         run(sys.executable, str(source/script), '--check')
 
 
-def verify_run(run_id, collected=False):
+def verify_run(run_id, collected=False, *, require_claim=True):
     info = selection()
     producer = prepare.api('actions/runs/'+run_id)
     if (producer.get('path') != '.github/workflows/build-release.yml' or producer.get('event') != 'workflow_dispatch'
@@ -84,16 +84,20 @@ def verify_run(run_id, collected=False):
     native = [job for job in jobs if job['name'].startswith('clients / native (')]
     if len(native) != 6 or any(job['name'] not in success for job in native) or any(not any(t in j['name'] for j in native) for t in targets):
         raise ValueError('All six native platform gates must succeed')
-    claim = prepare.tag('release-runs/'+info['displayVersion'])
-    if claim != (info['commit'], dict(commit=info['commit'], buildRun=run_id)):
-        raise ValueError('Producer run differs from the immutable release build reservation')
+    if require_claim:
+        claim = prepare.tag('release-runs/'+info['displayVersion'])
+        if claim != (info['commit'], dict(commit=info['commit'], buildRun=run_id)):
+            raise ValueError('Producer run differs from the immutable release build reservation')
+    else:
+        attempt = {key: value for key, value in info.items() if key not in ('commit', 'buildRun')}
+        prepare.verify_attempt(info['commit'], attempt, run_id)
     return producer
 
 
 def collect(source):
     info = selection()
     verify_source(source, info)
-    producer = verify_run(info['buildRun'])
+    producer = verify_run(info['buildRun'], require_claim=not identity.LINE.fullmatch(info['branch']))
     evidence = ROOT/'build/release-evidence'
     for artifact, directory in [('foundation-evidence', 'foundation'), ('public-client-bundle', 'client')]+[
             (name+'-evidence', key) for key, name in [('control', 'control'), ('gateway', 'gateway'),
@@ -432,6 +436,21 @@ def verify_prepared_release(info):
         raise ValueError('Immutable prepared tag no longer identifies the release commit')
 
 
+def claim_verified_bundle():
+    info = validate_bundle()
+    if info['buildRun'] != os.environ['GITHUB_RUN_ID'] or info['commit'] != os.environ['GITHUB_SHA']:
+        raise ValueError('Only the original run can claim its verified bundle')
+    if not identity.LINE.fullmatch(info['branch']):
+        return  # Explicitly prepared branches already have version-level tags.
+    producer = verify_run(info['buildRun'], collected=True, require_claim=False)
+    receipt = json.loads((OUTPUT/'assets/build-manifest.json').read_text())
+    if receipt['controllerCommit'] != producer['head_sha']:
+        raise ValueError('Bundle controller commit differs from original build workflow')
+    attempt = {key: value for key, value in info.items() if key not in ('commit', 'buildRun')}
+    prepare.create_tag(info['preparedTag'], info['commit'], attempt)
+    prepare.claim(info['commit'], info, '')
+
+
 def publish():
     info = validate_bundle()
     verify_packages(info, OUTPUT/'assets')
@@ -501,7 +520,7 @@ def finalize():
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=('verify-source', 'collect', 'validate-bundle', 'publish', 'finalize'))
+    parser.add_argument('operation', choices=('verify-source', 'collect', 'validate-bundle', 'claim-verified-bundle', 'publish', 'finalize'))
     parser.add_argument('--source', type=Path, default=ROOT/'source')
     args = parser.parse_args()
     if args.operation == 'verify-source':
@@ -511,6 +530,8 @@ if __name__ == '__main__':
     elif args.operation == 'validate-bundle':
         verify_run(selection()['buildRun'], collected=True)
         validate_bundle()
+    elif args.operation == 'claim-verified-bundle':
+        claim_verified_bundle()
     elif args.operation == 'publish':
         publish()
     else:

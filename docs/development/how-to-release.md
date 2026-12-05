@@ -204,8 +204,12 @@ the declared repositories are available.
 
 
 The workflow reads the base version at the dispatch commit, reserves the next number,
-and records immutable `release-builds/<base>/<number>`, `prepared/<version>` and
-`release-runs/<version>` bookkeeping tags. The generated `release.json` records
+and records the attempt in `release-builds/<base>/<number>`. After all verification
+gates succeed and the attested bundle is uploaded, **Claim verified release
+version** creates `prepared/<version>` and `release-runs/<version>` for that run.
+A build that fails before this claim can be rebuilt with the same stable version
+by starting a new dispatch with no reuse ID. Once claimed, the version stays
+bound to that bundle through publication retries. The generated `release.json` records
 the selected source and version; it is a build artifact, not another tracked
 version configuration. The build never follows a newer branch head halfway
 through execution.
