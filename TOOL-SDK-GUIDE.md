@@ -341,6 +341,11 @@ toolgate dev --http 127.0.0.1:8080    # Streamable HTTP at /mcp
 toolgate dev --digests                # print each tool's descriptor digest
 ```
 
+For a local greeting of `Hi`, change the `globals` entry in the generated
+[`toolgate.dev.json`](tool-sdk/cli/starters/java/common/toolgate.dev.json.tmpl) to
+`"globals": { "Greeting": "Hi" }`. Keep this file git-ignored so your machine’s
+development settings stay local when you share the project.
+
 To use it from an MCP client that launches servers over stdio, give the client this command, with the project directory as the working directory:
 
 ```json
