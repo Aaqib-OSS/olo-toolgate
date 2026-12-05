@@ -72,7 +72,10 @@ ID, owner email or verification result. See the
 The **Publish Artifact Hub repository metadata** workflow on main accepts the
 chart name, its issued repository UUID, public owner details and an already
 published version. It verifies an anonymous chart pull before publishing the
-ownership metadata. Run it separately for each registered chart; it does not
+ownership metadata. Manual runs require the `main` branch,
+`TOOLGATE_CI_ENABLED=true` and the `production-release` environment's protections.
+They do not require an `RC:` PR title: ownership metadata publication is separate
+from release-candidate admission. Run it separately for each registered chart; it does not
 create a marketplace account, chart version or ownership approval.
 
 Rancher recognizes `questions.yaml`/`app-readme.md` in its catalog workflow. Add

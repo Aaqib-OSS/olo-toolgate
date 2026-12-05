@@ -1,12 +1,28 @@
 # Copyright 2026 OLO Labs; SPDX-License-Identifier: Apache-2.0
 """Catalog ownership publication requires public chart access and explicit metadata."""
 import os
+from pathlib import Path
 import unittest
 from unittest.mock import patch
+import yaml
 from tools.release import artifacthub
 
 
 class ArtifactHubMetadataTests(unittest.TestCase):
+    def test_manual_metadata_publication_does_not_require_rc_admission(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = yaml.load((root/'.github/workflows/artifacthub.yml').read_text(), Loader=yaml.BaseLoader)
+        self.assertEqual(set(workflow['on']), {'workflow_dispatch'})
+        self.assertEqual(set(workflow['jobs']), {'metadata'})
+        job = workflow['jobs']['metadata']
+        self.assertNotIn('needs', job)
+        self.assertEqual(job['if'], "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.TOOLGATE_CI_ENABLED == 'true'")
+        self.assertEqual(job['environment'], 'production-release')
+        self.assertEqual(job['permissions'], {'contents': 'read', 'packages': 'write'})
+        self.assertEqual(workflow['permissions'], {'contents': 'read'})
+        self.assertEqual(workflow['concurrency']['cancel-in-progress'], 'false')
+        self.assertFalse(any('admission.py' in step.get('run', '') for step in job['steps']))
+
     def test_each_chart_uses_anonymous_pull_before_authenticated_metadata_publication(self):
         for chart in ('olo','olo-toolgate','olo-device'):
             with self.subTest(chart=chart),patch.dict(os.environ,GITHUB_REPOSITORY='olo-labs/olo-toolgate',GITHUB_ACTOR='fixture',GH_TOKEN='private-fixture'),patch.object(artifacthub.subprocess,'run') as run:
