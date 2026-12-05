@@ -80,6 +80,17 @@ Calling `hello` without arguments uses the default name `World`. If the returned
 `message` differs, `unittest` reports `FAIL: test_hello` and shows the expected and
 actual values at the assertion in `tests/test_tools.py`.
 
+The [starter `lookup` handler](../cli/starters/python/common/src/__PYTHON_PACKAGE__/__init__.py.tmpl) declares `id` with the pattern `^[0-9]+$`. In a starter test, use a value outside that pattern to exercise validation:
+
+```python
+with ToolHarness([tools]) as harness:
+    result = harness.call("lookup", {"id": "abc"})
+    self.assertEqual("INVALID_ARGUMENT", result.error_code)
+    self.assertEqual([], harness.route_calls())
+```
+
+The first assertion checks the returned error code. The empty route log confirms that this rejected input never reached the lookup route.
+
 Packaging emits one `artifacts/tool.pyz` containing the tool, SDK and generated
 index, then delegates archive validation and digests to the Rust packager.
 The executable works with only its declared Python interpreter. Third-party
