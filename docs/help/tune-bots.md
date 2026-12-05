@@ -184,6 +184,16 @@ latency. Change one variable at a time so you can identify what helped.
 | Tool step is denied | Review the named scope/grant and intended resource with the operator; prompt wording cannot authorize it |
 | Tool outcome is unknown | Inspect durable outcome evidence and the target/files; do not resend to improve a dashboard |
 
+A fictional comparison log for a single edit might look like this:
+
+| Source revision | Prompt change | Input | Observed output (illustrative) | Review finding |
+|---|---|---|---|---|
+| Baseline A | Original prompt | “Repairs start Friday.” | “Lee will start repairs Friday.” | Invents an owner. |
+| Candidate B | Add “Mark missing owners as unknown.” | “Repairs start Friday.” | “Repairs start Friday. Owner unknown.” | Preserves the date and identifies the missing owner. |
+
+For a real comparison, record the published revisions and actual outputs from the same input.
+Keep verification artifacts with the run or PR as described in the [evidence guidance](../testing/README.md#evidence).
+
 Keep the change only if it meets your criteria without unacceptable regressions.
 If needed, reopen a known-good revision and use the supported review/readiness/
 publication lifecycle; an old revision can be blocked by current dependencies
