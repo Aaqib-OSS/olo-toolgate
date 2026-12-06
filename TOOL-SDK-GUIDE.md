@@ -81,8 +81,8 @@ cd orders
 |---|---|
 | `--id` | The package id, lower-case and dotted. Tool `greet` in package `acme.orders` has the ToolGate id `acme.orders/greet`, and is listed to standalone MCP clients as `orders.greet` (the last segment of the package id, a dot, the tool name). Default `example.<name>`. |
 | `--publisher` | Who publishes the package. |
-| `--lang` | The language; `java` today. |
-| `--build` | `gradle` (default) or `maven`. |
+| `--lang` | Choose `java` (default) or [`python`](tool-sdk/python-sdk/README.md). TypeScript and .NET have specifications only. |
+| `--build` | `gradle` (default for Java), `maven`, or `python` (default for Python). |
 | `--sdk-version`, `--sdk-repo` | Pin the SDK version or point at a repository holding it. |
 
 The starter gives you:
