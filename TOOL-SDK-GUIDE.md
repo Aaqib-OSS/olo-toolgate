@@ -276,6 +276,13 @@ An undeclared code reaches the caller as `UNDECLARED_ERROR`. Stack traces never 
 
 State it honestly; an administrator sees it when approving the tool. If a `NON_IDEMPOTENT` or `UNKNOWN` tool loses its connection after sending a request, the result is `OUTCOME_UNKNOWN`, never a silent failure, because the effect may have happened.
 
+A Java tool that trims its supplied string can declare
+`effect = EffectSafety.READ_ONLY` on `@ServerTool`. For example,
+`"  Blue "` returns `"Blue"` by calling `text.strip()`. The operation
+needs neither a declared HTTP route nor device-file access. The effect
+describes what repeating the call does. Containment depends on the runtime
+and the capabilities actually granted to the package.
+
 **Business keys** make a non-idempotent call safe to repeat. Name the argument that carries the caller's key:
 
 ```java
