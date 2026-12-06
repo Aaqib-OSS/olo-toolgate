@@ -29,6 +29,22 @@ decisions as data; agent nodes may execute permitted tool proposals through
 OLO ToolGate. Prefer explicit file nodes for reviewed file flows. JSON-only
 state and output schemas still apply. Obsolete formats are rejected.
 
+In [interactive-summary](../../bot/configurations/interactive-summary/bot.json),
+a manual message such as `"The meeting moved to Friday."` enters the graph at
+`/message`. The `summarize` node maps it to the agent’s `text` input:
+
+```json
+{"text": {"$path": "/message"}}
+```
+
+After that node finishes, the graph’s `output` expression selects its result:
+
+```json
+{"$path": "/values/summarize"}
+```
+
+That value is the whole object containing the `summary` string.
+
 ```powershell
 .\bot\build.bat --configuration text-summary
 ```
