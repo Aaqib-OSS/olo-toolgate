@@ -92,7 +92,7 @@ Each badge displays the repository name and links to its packages. Adding this
 Markdown does not request or establish any publisher or signing status:
 
 ```markdown
-[![Artifact Hub: OLO](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/olo)](https://artifacthub.io/packages/search?repo=olo)
+[![Artifact Hub: OLO](https://img.shields.io/endpoint?url=https%3A%2F%2Fartifacthub.io%2Fbadge%2Frepository%2Folo)](https://artifacthub.io/packages/search?repo=olo)
 ```
 
 Use the corresponding repository name for `olo-toolgate` or `olo-device` in both

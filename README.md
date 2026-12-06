@@ -1,8 +1,8 @@
 # OLO
 
-[![Artifact Hub: OLO](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/olo)](https://artifacthub.io/packages/search?repo=olo)
-[![Artifact Hub: ToolGate](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/olo-toolgate)](https://artifacthub.io/packages/search?repo=olo-toolgate)
-[![Artifact Hub: Device](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/olo-device)](https://artifacthub.io/packages/search?repo=olo-device)
+[![Artifact Hub: OLO](https://img.shields.io/endpoint?url=https%3A%2F%2Fartifacthub.io%2Fbadge%2Frepository%2Folo)](https://artifacthub.io/packages/search?repo=olo)
+[![Artifact Hub: ToolGate](https://img.shields.io/endpoint?url=https%3A%2F%2Fartifacthub.io%2Fbadge%2Frepository%2Folo-toolgate)](https://artifacthub.io/packages/search?repo=olo-toolgate)
+[![Artifact Hub: Device](https://img.shields.io/endpoint?url=https%3A%2F%2Fartifacthub.io%2Fbadge%2Frepository%2Folo-device)](https://artifacthub.io/packages/search?repo=olo-device)
 
 Open-source, self-hosted orchestration and governed tool execution for AI agents.
 
