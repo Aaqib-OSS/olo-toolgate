@@ -14,6 +14,13 @@ Copy a folder under `bot/configurations/`. Its sources are:
 | `package-build.json` | Exact tool/trigger version and source recipe |
 | `README.md` | Setup, exact input and output; kept outside `.olo` |
 
+When copying the text-only starter, check each source once:
+
+- In [bot.json](../../bot/configurations/interactive-summary/bot.json), rename the bot-owned IDs and edit the agent prompt.
+- In [referenced-config.json](../../bot/configurations/interactive-summary/referenced-config.json), update the matching agent, group and grant references so they resolve to the copy.
+- Keep `packages` empty in [package-build.json](../../bot/configurations/interactive-summary/package-build.json) while the bot needs no tool archives.
+- Keep the array empty in [trigger-connections.json](../../bot/configurations/interactive-summary/trigger-connections.json) for a manually submitted bot.
+
 Give unrelated bots unique workflow, agent, trigger and referenced resource IDs.
 Share a bot ID only for intentional revision replacement. Never put secrets,
 Admin accounts, real device membership, model weights, mounts or monitoring in
