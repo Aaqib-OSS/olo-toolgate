@@ -13,7 +13,14 @@ Turn supplied requirements into a review checklist. Paste the source text in the
    ```
 
    Use a fresh version after editing a revision you have already imported.
-3. Open the generated `olo-profiles-1.0.0-community.local.1.json` inventory. Under **OLO Orchestration > Bots**, import the `.olo` named by its `filename`. Once the imported model group exists, [prepare the local model credential](../../../bot/configurations/interactive-summary/README.md#3-import-this-file-and-connect-the-ai-model).
+3. Open the generated `olo-profiles-1.0.0-community.local.1.json` inventory. Under **OLO Orchestration > Bots**, import the `.olo` named by its `filename`. Once the imported model group exists, run the following in PowerShell from the repository root to configure the credential on the same debug installation:
+
+   ```powershell
+   . .\debug\profiled\python.ps1
+   $debugPython = Find-DebugPython
+   & $debugPython debug/profiled/ollama.py vault
+   ```
+
 4. Select `community-acceptance-checklist`. Review the exact revision, provision its packages, prepare its graphs, refresh readiness, then publish. Resolve any reported blockers. See the [run guide](../../../docs/help/run-bots.md) for the console controls and required grants.
 5. Choose **Run**, paste [the sample](sample-input.txt) and submit once:
 
