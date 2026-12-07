@@ -166,7 +166,9 @@ to see the failed step and its log. This check runs when a PR opens or receives
 new commits, including PRs from forks. It checks source license headers, npm
 licenses, obvious secrets, attribution, generated release notes, and Markdown
 links. Keep the copyright and SPDX comments when copying the release-note
-sample. The job also runs the same regression tests as
+sample. If your bot changes the generated permission guide, run
+`python tools/workflows/bot_permissions.py` and commit the updated
+`bot/PERMISSIONS.md`. The job also runs the same regression tests as
 CI preflight, including the bot Quickstart catalog and wrappers. Fix the path
 or configuration named in the log and push to the same branch to run it again.
 

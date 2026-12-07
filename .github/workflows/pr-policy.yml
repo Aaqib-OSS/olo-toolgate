@@ -28,6 +28,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python tools/ci/pr_policy.py --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Check generated bot permission guide
+        run: python tools/workflows/bot_permissions.py --check
       - name: Check repository Markdown links
         run: python tools/docs/check_links.py
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

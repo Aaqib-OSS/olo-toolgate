@@ -94,6 +94,8 @@ class PullRequestPolicyTest(unittest.TestCase):
         quality = next(step for step in steps if step.get('run') == 'python tools/quality.py')
         self.assertNotIn('if', quality)
         self.assertNotIn('continue-on-error', quality)
+        self.assertTrue(any(step.get('run') == 'python tools/workflows/bot_permissions.py --check'
+                            for step in steps))
         self.assertTrue(any(step.get('run') == 'python tools/docs/check_links.py' for step in steps))
 
     def test_release_cli_generates_current_notes_from_another_directory(self):
