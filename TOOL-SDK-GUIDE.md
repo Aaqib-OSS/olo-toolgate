@@ -81,8 +81,8 @@ cd orders
 |---|---|
 | `--id` | The package id, lower-case and dotted. Tool `greet` in package `acme.orders` has the ToolGate id `acme.orders/greet`, and is listed to standalone MCP clients as `orders.greet` (the last segment of the package id, a dot, the tool name). Default `example.<name>`. |
 | `--publisher` | Who publishes the package. |
-| `--lang` | The language; `java` today. |
-| `--build` | `gradle` (default) or `maven`. |
+| `--lang` | Choose `java` (default) or [`python`](tool-sdk/python-sdk/README.md). TypeScript and .NET have specifications only. |
+| `--build` | `gradle` (default for Java), `maven`, or `python` (default for Python). |
 | `--sdk-version`, `--sdk-repo` | Pin the SDK version or point at a repository holding it. |
 
 The starter gives you:
@@ -96,6 +96,17 @@ orders/
 ├── toolgate.dev.json             local values for development (git-ignored)
 └── README.md
 ```
+
+Follow `greet` through the generated project:
+
+| Step | Where to look | What to do |
+|---|---|---|
+| Method | `@ServerTool(name = "greet", ...)` in the starter class | Edit the annotated method to change the tool. |
+| Unit test | `greetUsesTheGreetingGlobal` in the starter test class | Edit or run the assertion for the returned greeting. |
+| Descriptor | `META-INF/toolgate/tools/greet.json` in the compiled JAR | Inspect the generated inputs and output. Change their declarations in the source. |
+| Package | `build/toolgate/orders-0.1.0.olotool` | Inspect the archive built by `toolgate pack`. Rebuild it after editing the source. |
+
+The [starter build](tool-sdk/cli/starters/java/gradle/build.gradle.kts.tmpl) applies the SDK plugin and pins descriptor generation.
 
 Then:
 
@@ -124,6 +135,12 @@ public class Orders {
     }
 }
 ```
+
+In the `greet` example, `arguments` supplies the caller’s `name` (`Ada`), and
+`expectedOutput` describes the returned record’s `text` (`Hello, Ada`).
+`toolgate check` runs the declared examples and compares the tool’s actual
+output with those expectations. If you change the greeting, this example
+can catch a mismatch even when the code still compiles. See the [Java authoring API](tool-sdk/spec/authoring/java.md).
 
 **The handler.** Parameters annotated with `@Param` become the tool's input schema, in order. `ToolContext` is optional and comes last. The return type becomes the output schema: a record, a POJO, a `Map<String, ?>`, or `ToolResult` when you want to write the MCP `content` yourself. A handler may also return `CompletionStage<R>`.
 
@@ -275,6 +292,13 @@ An undeclared code reaches the caller as `UNDECLARED_ERROR`. Stack traces never 
 | `UNKNOWN` | Not stated. | Treated like `NON_IDEMPOTENT`. |
 
 State it honestly; an administrator sees it when approving the tool. If a `NON_IDEMPOTENT` or `UNKNOWN` tool loses its connection after sending a request, the result is `OUTCOME_UNKNOWN`, never a silent failure, because the effect may have happened.
+
+A Java tool that trims its supplied string can declare
+`effect = EffectSafety.READ_ONLY` on `@ServerTool`. For example,
+`"  Blue "` returns `"Blue"` by calling `text.strip()`. The operation
+needs neither a declared HTTP route nor device-file access. The effect
+describes what repeating the call does. Containment depends on the runtime
+and the capabilities actually granted to the package.
 
 **Business keys** make a non-idempotent call safe to repeat. Name the argument that carries the caller's key:
 

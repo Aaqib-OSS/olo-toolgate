@@ -1,5 +1,9 @@
 # OLO
 
+[![Artifact Hub: OLO](https://img.shields.io/endpoint?url=https%3A%2F%2Fartifacthub.io%2Fbadge%2Frepository%2Folo)](https://artifacthub.io/packages/search?repo=olo)
+[![Artifact Hub: ToolGate](https://img.shields.io/endpoint?url=https%3A%2F%2Fartifacthub.io%2Fbadge%2Frepository%2Folo-toolgate)](https://artifacthub.io/packages/search?repo=olo-toolgate)
+[![Artifact Hub: Device](https://img.shields.io/endpoint?url=https%3A%2F%2Fartifacthub.io%2Fbadge%2Frepository%2Folo-device)](https://artifacthub.io/packages/search?repo=olo-device)
+
 Open-source, self-hosted orchestration and governed tool execution for AI agents.
 
 **OLO Orchestration** runs bots with configured agents, models and triggers.
@@ -9,6 +13,10 @@ and resources. The console provides authoring, access review and execution histo
 [Quickstart](#quickstart) · [Contribute](#contribute) ·
 [Documentation](docs/README.md) · [Architecture](ARCHITECTURE.md) ·
 [Tool SDK](TOOL-SDK-GUIDE.md) · [Security](SECURITY.md)
+
+**Kubernetes:** browse the charts above and follow the
+[Helm installation and catalog guide](docs/deployment/helm-catalogs.md).
+The badges link to the catalog; they do not certify a deployment or grant runtime access.
 
 **Want to contribute?** [Start with one small change](docs/contributors/good-first-contributions.md):
 choose documentation, a Python tool, a Java tool or a text-only bot. The guide

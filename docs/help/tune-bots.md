@@ -146,6 +146,13 @@ State when important information is missing. Do not invent a cause or claim
 that an investigation or repair has already happened. Keep the summary brief.
 ```
 
+For a source-based experiment, open [interactive-summary/bot.json](../../bot/configurations/interactive-summary/bot.json).
+In `workflows.agentDefinitions`, find `agentId: "interactive-summarizer"` and
+add “Keep the summary to one sentence” to its `systemPrompt`, before
+`/no_think`. Keep the finish decision, `result.summary`, model group and
+deployments as they are. Publish a new revision and compare both summaries
+using the same paragraph.
+
 1. In **OLO Orchestration > Bots > Bots**, open the revision you evaluated.
 2. Open **OLO Orchestration > Agents > Models & prompts**. Under **Agent prompts
    and context**, find the agent that writes the summary/triage result and click
