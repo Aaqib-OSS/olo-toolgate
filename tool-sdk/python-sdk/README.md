@@ -80,6 +80,16 @@ Calling `hello` without arguments uses the default name `World`. If the returned
 `message` differs, `unittest` reports `FAIL: test_hello` and shows the expected and
 actual values at the assertion in `tests/test_tools.py`.
 
+To inspect this call, open the generated project in a Python debugger with the
+SDK installed and the project’s `src` directory on the import path. Put a
+breakpoint on the first statement inside `hello` in
+`src/<your_package>/__init__.py`. Launch `tests/test_tools.py` under the
+debugger with worker-thread debugging enabled. When `test_hello` calls the harness, inspect `name` (it defaults
+to `"World"`) and `context.globals.get_str("Prefix")` (it defaults to
+`"Hello"`). Continue to the assertion to compare the returned message.
+Use the debugger’s variable inspector so the handler writes no debug output
+to the MCP protocol stream.
+
 The [starter `lookup` handler](../cli/starters/python/common/src/__PYTHON_PACKAGE__/__init__.py.tmpl) declares `id` with the pattern `^[0-9]+$`. In a starter test, use a value outside that pattern to exercise validation:
 
 ```python
