@@ -9,11 +9,11 @@ Prepare a contributor handoff note. Paste the source text in the run dialog. Rea
 2. To adjust the wording, edit the `systemPrompt` for `community-contributor-handoff-agent` in [bot.json](bot.json). Keep the `summary` output contract. From the repository root, build the configuration:
 
    ```sh
-   python3 bot/build.py --configuration community-contributor-handoff --version 1.0.0-community.local.1 --output build/community/contributor-handoff
+   python3 bot/build.py --configuration community-contributor-handoff --version 1.0.0-community.local.3 --output build/community/contributor-handoff
    ```
 
    Use a fresh version after editing a revision you have already imported.
-3. Open the generated `olo-profiles-1.0.0-community.local.1.json` inventory. Under **OLO Orchestration > Bots**, import the `.olo` named by its `filename`. Once the imported model group exists, run the following in PowerShell from the repository root to configure the credential on the same debug installation:
+3. Open the generated `olo-profiles-1.0.0-community.local.3.json` inventory. Under **OLO Orchestration > Bots**, import the `.olo` named by its `filename`. Once the imported model group exists, run the following in PowerShell from the repository root to configure the credential on the same debug installation:
 
    ```powershell
    . .\debug\profiled\python.ps1
