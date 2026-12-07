@@ -163,8 +163,10 @@ repository gate box unless you executed it successfully.
 
 Open the **Checks** tab and select **PR contribution policy / contribution-policy**
 to see the failed step and its log. This check runs when a PR opens or receives
-new commits, including PRs from forks. It checks attribution, generated release
-notes, and repository Markdown links, then runs the same regression tests as
+new commits, including PRs from forks. It checks source license headers, npm
+licenses, obvious secrets, attribution, generated release notes, and Markdown
+links. Keep the copyright and SPDX comments when copying the release-note
+sample. The job also runs the same regression tests as
 CI preflight, including the bot Quickstart catalog and wrappers. Fix the path
 or configuration named in the log and push to the same branch to run it again.
 
