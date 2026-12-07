@@ -161,6 +161,13 @@ Explain the problem and resulting behavior in one or two sentences. Add
 exact checks you ran, their results and checks not run; do not check the full
 repository gate box unless you executed it successfully.
 
+Open the **Checks** tab and select **PR contribution policy / contribution-policy**
+to see the failed step and its log. This check runs when a PR opens or receives
+new commits, including PRs from forks. It checks attribution, generated release
+notes, and repository Markdown links, then runs the same regression tests as
+CI preflight, including the bot Quickstart catalog and wrappers. Fix the path
+or configuration named in the log and push to the same branch to run it again.
+
 Respond to review questions in the PR. Make requested edits locally, rerun the
 affected checks, commit and push to the same branch; the PR updates automatically.
 You do not need to open another PR for each review correction. A merge requires

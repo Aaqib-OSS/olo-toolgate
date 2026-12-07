@@ -46,8 +46,11 @@ it needs no cloud LangGraph API key. See the
 [quick-start prerequisites](../README.md#try-the-standard-demo-bots) and
 [selection/credential details](../deploy/docker/quickstart/dev/README.md#choose-demo-bots).
 
-Each bot also has `quickstart/configure.bat` and `quickstart/configure.sh`.
-For example, from the repository root:
+Configurations listed in the Quickstart menu also provide
+`quickstart/configure.bat` and `quickstart/configure.sh`. Add the catalog entry and
+both wrappers together when adding a menu option. A build-and-import
+configuration can live under `bot/configurations/` with its own README and
+omit the Quickstart directory. To run a menu bot directly from the repository root:
 
 ```powershell
 .\bot\configurations\log-triage\quickstart\configure.bat
