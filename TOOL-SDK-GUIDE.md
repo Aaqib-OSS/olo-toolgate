@@ -431,7 +431,13 @@ public Greeting greet(@Param(description = "Who to greet") @TrainingValues(examp
 
 There is no hand-written annotations file: `pack` refuses one. See [tool-sdk/spec/authoring/training.md](tool-sdk/spec/authoring/training.md). The schema is not part of the package and does not change any digest. `toolgate schema <file.olotool>` writes it for any package you already have.
 
-Bump `version` in your build for every release you hand to an administrator. The same version with different contents is a different digest and will be treated as a new package.
+Try two local builds in a generated Python `hello` starter. Run `toolgate pack`,
+then `toolgate verify build/toolgate/hello-0.1.0.olotool` and note the package
+digest. Change a word in the `hello` tool’s description and set `[project].version`
+to `0.1.1` in `pyproject.toml`. Run `toolgate pack` again and verify
+`build/toolgate/hello-0.1.1.olotool`. Compare the two digests and inspect the
+sibling schema files for the description change. Give each changed release a fresh
+version before upload so a published version continues to identify its original contents.
 
 ## 13. Run it under ToolGate
 
