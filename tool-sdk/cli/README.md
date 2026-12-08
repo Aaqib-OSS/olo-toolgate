@@ -34,6 +34,17 @@
 
 `toolgate validate <dir>` on a project directory runs `check`.
 
+After packing the Python `hello` starter at version `0.1.0`, run both commands
+from the starter directory against the same file.
+
+```sh
+toolgate verify build/toolgate/hello-0.1.0.olotool
+toolgate validate build/toolgate/hello-0.1.0.olotool
+```
+
+`verify` checks the archive rules and prints its package digest.
+`validate` also checks the manifest, descriptor digests and package references.
+
 Exit codes: 0 success, 1 rejected or invalid input (or a failed build), 2 usage.
 
 ## Packing
