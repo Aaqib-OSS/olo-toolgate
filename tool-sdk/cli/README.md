@@ -44,7 +44,6 @@ toolgate validate build/toolgate/hello-0.1.0.olotool
 
 `verify` checks the archive rules and prints its package digest.
 `validate` also checks the manifest, descriptor digests and package references.
-Both commands inspect the local file.
 
 Exit codes: 0 success, 1 rejected or invalid input (or a failed build), 2 usage.
 
