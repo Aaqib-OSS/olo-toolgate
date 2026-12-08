@@ -113,6 +113,13 @@ Sorted ZIP entries and fixed timestamps make repeated builds reproducible for
 the same sources, lockfile, wheels, SDK and toolchain.
 Install `toolgate-sdk[build]` when building projects with locked third-party dependencies.
 
+For a Python starter named `hello` at version `0.1.0`, run `toolgate pack` in the
+project directory. In **Server packages → Upload a package**, select
+`build/toolgate/hello-0.1.0.olotool`. The sibling
+`hello-0.1.0.tool-schema.json` describes the tool inputs and outputs for training.
+`build/toolgate/staging/` holds intermediate files used to assemble the archive,
+including its manifest and Python executable. See the [CLI packaging guide](../cli/README.md#packing).
+
 With `TOOLGATE_PROTOCOL=2`, the executable runs one governed invocation with
 the executor's ID/deadline. It emits LOG/PROGRESS/RESULT and exchanges
 BROKER_REQUEST/BROKER_RESPONSE on stdio. Route authentication belongs to the
