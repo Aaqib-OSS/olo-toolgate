@@ -7,6 +7,12 @@ or `bot/build.sh`; outputs go to `bot/bin`. Each `.olo` contains one bot workflo
 its referenced configuration and exact `.olotool` tool/trigger archives. No
 README, account/password, private key, model weight or device identity is bundled.
 
+| File you have | Where it goes |
+|---|---|
+| `interactive-summary-interactive-summary-1.0.0-demo.local.olo` | Select it in **OLO Orchestration > Bots** to import the packaged workflow. The [text-only starter](../../bot/configurations/interactive-summary/README.md) shows how to build it. |
+| `hello-0.1.0.olotool` | For a standalone server tool, select it in **Server packages → Upload a package**. Follow the [tool deployment guide](../../TOOL-SDK-GUIDE.md#13-run-it-under-toolgate). |
+| [`bot.json`](../../bot/configurations/interactive-summary/bot.json) | Edit this workflow source in the configuration folder, then build a fresh `.olo` for import. See [Author bots](author-bots.md). |
+
 In **OLO Orchestration > Bots**, import `.olo` and select that bot. Resolve every
 item in its persistent red bullet list, which refreshes while selected. Stage the immutable revision, then use these actions in order:
 
