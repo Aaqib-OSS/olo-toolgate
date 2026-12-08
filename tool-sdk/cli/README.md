@@ -52,6 +52,18 @@ The same inputs give the same bytes in any directory or machine.
 
 After packing, `pack` writes `<package>.tool-schema.json` beside the `.olotool` ([src/tool_schema.rs](src/tool_schema.rs)). It holds what a training pipeline needs to teach a model to call the tools: per tool, `toolId`, `name`, `mcpName`, `kind`, `title`, `description`, `useWhen`, `effect`, a flat `parameters` list (`name`, `type`, `description`, `required`, `default`, `enum`, `sensitive`, `constraints`), the full `inputSchema` and `outputSchema`, and `annotations`. Annotations are declared on the tools (`@Training`, `training(...)`, a `"training"` block; see [../spec/authoring/training.md](../spec/authoring/training.md)); the SDK build generates `training/annotations.json` in the staging directory, keyed by tool local name, and `pack` also writes it beside the `.olotool`. A key that names no tool is refused, and so is a file without the `generatedBy` mark or a `training/annotations.json` in a tool project: hints are never written by hand. The file is not packaged, so no digest changes.
 
+For the Python starter generated with `toolgate init hello --lang python --id example.hello`,
+pack the project and run `toolgate schema build/toolgate/hello-0.1.0.olotool`
+from its directory. These fields are excerpted from the `hello` entry in the
+generated `hello-0.1.0.tool-schema.json`:
+
+| Field inside the tool entry | Generated value | Meaning |
+|---|---|---|
+| `toolId` | `"example.hello/hello"` | Full identifier of this handler. |
+| `effect.safety` | `"UNKNOWN"` | The starter leaves its safety classification unspecified. |
+| `inputSchema.properties.name.default` | `"World"` | The greeting uses this name when the caller omits it. |
+| `outputSchema.required` | `["message"]` | A successful output must contain the greeting’s `message` field. |
+
 ## Archive rules
 
 `verify` reads the central directory and checks it before inflating anything. It rejects:
