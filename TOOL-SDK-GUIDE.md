@@ -482,6 +482,17 @@ To try the whole path on one machine, the quickstart image (`apps/quickstart`) r
 | `pack` fails with "two different copies of …class" | Two dependencies carry different versions of one class. Exclude one in your build (`exclude(...)` in Gradle, `<exclusions>` in Maven) so the fat jar holds one version. |
 | `toolgate check` fails on `toolgate.dev.json` | It's tracked by git. `git rm --cached toolgate.dev.json`. |
 
+A fictional [support report](SUPPORT.md) for a pure greeting tool might read:
+
+| Item | Example |
+|---|---|
+| Source revision | `1a2b3c4` (fictional) |
+| Reproduce | Run `toolgate check` in the tool project. |
+| Failing assertion | The `greet` test compares the output `text` for the synthetic input `{"name":"Grace"}`. |
+| Expected / actual | Expected `Hi, Grace`. The assertion received `Hi, World`. |
+
+These are invented values for the report format. In a real report, supply the revision and values from your own failing test.
+
 ## 16. Reference
 
 | Topic | Where |
