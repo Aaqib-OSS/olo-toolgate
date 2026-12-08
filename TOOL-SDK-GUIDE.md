@@ -349,6 +349,14 @@ try (ToolHarness tools = ToolHarness.builder().global("Greeting", "Hi").build())
 one call. The assertion reads the returned `text` field and compares it with the
 expected greeting, `Hi, Grace`.
 
+To inspect this call, open the generated Java starter in your IDE and set a
+line breakpoint inside `greet` in the [handler](tool-sdk/cli/starters/java/common/src/main/java/__PACKAGE__/__CLASS__.java.tmpl).
+Launch `greetUsesTheGreetingGlobal` with the IDE’s **Debug test** action.
+When the handler pauses, inspect `name` in the variables panel. It should contain
+`Grace`. Continue to the JUnit assertion and check the returned `text` against
+`Hi, Grace`. This uses the local test JVM. The [Java SDK verification guide](tool-sdk/java-sdk/README.md)
+covers running the tests from the command line.
+
 - A route call no exchange answers fails with `ROUTE_REFUSED`, so a test proves exactly which calls a tool makes.
 - `RecordedExchange.fail(...)` injects connection failures, so you can test `OUTCOME_UNKNOWN` handling.
 - Exchanges can live in JSON files (`src/main/resources/exchanges/item-1.json`) and be attached to an `@Example` with `exchanges = "exchanges/item-1.json"`.
