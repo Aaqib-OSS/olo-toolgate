@@ -33,7 +33,7 @@ class BooleanLabelTest(unittest.TestCase):
             for text in ("", "   ", "maybe", "on", "off"):
                 with self.subTest(text=text):
                     result = harness.call("boolean_label", {"text": text})
-                    self.assertEqual("INVALID_ARGUMENT", result.error.code)
+                    self.assertEqual("INVALID_ARGUMENT", result.error_code)
 
     def test_oversized_input_is_rejected(self):
         with ToolHarness([tools]) as harness:
