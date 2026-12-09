@@ -47,6 +47,34 @@ toolgate validate build/toolgate/hello-0.1.0.olotool
 
 Exit codes: 0 success, 1 rejected or invalid input (or a failed build), 2 usage.
 
+For example, check an existing package without changing it and branch on the
+CLI's exit status. In PowerShell:
+
+```powershell
+toolgate validate build/toolgate/hello-0.1.0.olotool
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Package validation failed (exit code $LASTEXITCODE)"
+    exit $LASTEXITCODE
+}
+Write-Host "Package validation succeeded"
+```
+
+In POSIX shells:
+
+```sh
+toolgate validate build/toolgate/hello-0.1.0.olotool
+status=$?
+if [ "$status" -ne 0 ]; then
+    printf 'Package validation failed (exit code %s)\n' "$status" >&2
+    exit "$status"
+fi
+printf 'Package validation succeeded\n'
+```
+
+A nonzero exit code is a failure, not a successful validation. Run these
+examples from the starter directory and use the actual package path produced
+by your build.
+
 ## Packing
 
 The staging directory holds `toolgate-package.json` and the artifacts it lists. `pack`:
