@@ -39,6 +39,22 @@ For [interactive-summary](../../bot/configurations/interactive-summary/README.md
 “The team agreed to replace the sensor.” Check that the summary preserves the decision and says the
 owner and deadline are unknown. Flag any named owner or calendar date because neither appears in the note.
 
+### Review one generated summary
+
+Use the same four checks for each sample:
+
+1. **Factual fidelity:** Does every statement match the supplied text?
+2. **Missing information:** Does the summary keep absent details explicit as unknown instead of filling them in?
+3. **Unsupported claims:** Does it avoid adding an owner, date, cause, completed action or other detail that the source does not support?
+4. **Key facts:** Does the summary keep the decision or other key facts that the source states?
+
+For example, the synthetic input is “The team agreed to replace the sensor.” A suitable summary is
+“The team agreed to replace the sensor; the owner and deadline are unknown.” A summary that names
+an owner or gives a replacement date fails the fidelity and unsupported-claims checks. These are
+human review criteria, not an exact wording test; model-generated wording can vary. See the
+[interactive-summary example](../../bot/configurations/interactive-summary/README.md) for the
+starter's input and output behavior.
+
 For each example, write the key facts the answer must preserve, anything it must
 not claim, and an acceptable response time. Use the same examples before and
 after a change. Start with a text-only bot for an experiment that needs no file
