@@ -439,6 +439,19 @@ public Greeting greet(@Param(description = "Who to greet") @TrainingValues(examp
 
 There is no hand-written annotations file: `pack` refuses one. See [tool-sdk/spec/authoring/training.md](tool-sdk/spec/authoring/training.md). The schema is not part of the package and does not change any digest. `toolgate schema <file.olotool>` writes it for any package you already have.
 
+For example, packing the Java `orders` project at version `0.1.0` produces
+two sibling files:
+
+- `build/toolgate/orders-0.1.0.olotool` is the package archive. This is the
+  file to upload under **Server packages**.
+- `build/toolgate/orders-0.1.0.tool-schema.json` is a training-oriented
+  description of the packaged tools. It is written beside the archive, not
+  inside it, and is not a second package to upload.
+
+The schema sidecar is generated from the package's descriptors. It does not
+change the archive contents or its digests. See the [CLI reference](tool-sdk/cli/README.md#tool-schema)
+for the fields it contains.
+
 Try two local builds in a generated Python `hello` starter. Run `toolgate pack`,
 then `toolgate verify build/toolgate/hello-0.1.0.olotool` and note the package
 digest. Change a word in the `hello` tool’s description and set `[project].version`
