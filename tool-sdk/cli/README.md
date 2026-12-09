@@ -45,6 +45,20 @@ toolgate validate build/toolgate/hello-0.1.0.olotool
 `verify` checks the archive rules and prints its package digest.
 `validate` also checks the manifest, descriptor digests and package references.
 
+### Descriptor digests versus package digest
+
+These digests identify different things. A `toolDescriptorDigest` identifies the canonical semantic content of one tool descriptor. A `descriptorSetDigest` identifies the sorted set of tool and trigger descriptor digests in a package. A `packageDigest` identifies the exact bytes of the package's `CHECKSUMS.sha256` file.
+
+For example, changing a tool's description changes its semantic descriptor and therefore its `toolDescriptorDigest`. When the changed descriptor is packaged, its checksum entry changes, which changes the `packageDigest`. The values below are illustrative, not output from an actual build:
+
+```text
+toolDescriptorDigest = sha256:1111...aaaa
+descriptorSetDigest  = sha256:2222...bbbb
+packageDigest        = sha256:3333...cccc
+```
+
+Use `toolgate digest <descriptor.json>...` to calculate descriptor digests, and `toolgate verify <file.olotool>` to verify a package and print its package digest. See the [descriptor specification](../spec/descriptor/README.md) for the canonicalization and digest definitions.
+
 Exit codes: 0 success, 1 rejected or invalid input (or a failed build), 2 usage.
 
 ## Packing
