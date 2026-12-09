@@ -28,7 +28,7 @@ class BooleanValue:
     effect=EffectSafety.READ_ONLY,
 )
 def boolean_label(
-    text: Annotated[str, Param(description="Boolean text: true, yes, 1, false, no, or 0")],
+    text: Annotated[str, Param(description="Boolean text: true, yes, 1, false, no, or 0", max_length=65_536)],
     *,
     context: ToolContext,
 ) -> BooleanValue:
