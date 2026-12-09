@@ -41,11 +41,12 @@ owner and deadline are unknown. Flag any named owner or calendar date because ne
 
 ### Review one generated summary
 
-Use the same three checks for each sample:
+Use the same four checks for each sample:
 
 1. **Factual fidelity:** Does every statement match the supplied text?
 2. **Missing information:** Does the summary keep absent details explicit as unknown instead of filling them in?
 3. **Unsupported claims:** Does it avoid adding an owner, date, cause, completed action or other detail that the source does not support?
+4. **Key facts:** Does the summary keep the decision or other key facts that the source states?
 
 For example, the synthetic input is “The team agreed to replace the sensor.” A suitable summary is
 “The team agreed to replace the sensor; the owner and deadline are unknown.” A summary that names
