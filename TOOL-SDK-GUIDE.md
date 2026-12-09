@@ -421,6 +421,8 @@ For Java the executable is `artifacts/tool.jar`, a fat jar of your jar and its w
 
 Optional files under `marketplace/` (`listing.json`, `README.md`, `CHANGELOG.md`, `icon.png`), `tests/self-tests.json` and `sbom/cyclonedx.json` in the staging directory are included as well.
 
+For example, `toolgate init java-check --lang java` creates a Java starter at version `0.1.0`. After `toolgate pack` in that project, upload `build/toolgate/java-check-0.1.0.olotool` in **Server packages**. Keep its sibling `build/toolgate/java-check-0.1.0.tool-schema.json` for inspecting the tool definitions or preparing training data. The [CLI package commands](tool-sdk/cli/README.md#package-commands) describe how to regenerate the sidecar.
+
 **Tool schema for training.** Beside the package, `pack` also writes `<name>-<version>.tool-schema.json`: each tool's name, description, `useWhen`, effect and parameters (type, description, required, default, enum and bounds), with the full input and output schemas. Training pipelines read it to generate tool-calling examples so a model learns to emit valid calls. Declare phrasing hints and example values on the tool itself, so they change with it: `@Training` and `@TrainingValues` in Java, `training(...)` and `TrainingValues` in Python, a `"training"` block in `toolgate.json`. The build checks them against the tool (a `{name}` placeholder must name an input, an example must suit its type) and generates `training/annotations.json`; they are copied into the schema under each tool's `annotations`:
 
 ```java
