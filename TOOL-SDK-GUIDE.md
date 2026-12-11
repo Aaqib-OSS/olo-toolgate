@@ -357,6 +357,8 @@ When the handler pauses, inspect `name` in the variables panel. It should contai
 `Hi, Grace`. This uses the local test JVM. The [Java SDK verification guide](tool-sdk/java-sdk/README.md)
 covers running the tests from the command line.
 
+The [Java runtime test](tool-sdk/java-sdk/runtime-mcp/src/test/java/io/ololabs/toolgate/runtime/RuntimeTest.java) calls `echo` with `{"text":"","mood":"HAPPY"}`. The [fixture handler](tool-sdk/java-sdk/runtime-mcp/src/test/resources/fixtures/demo/acme/demo/DemoTools.java) declares `@Param(description = "Text", minLength = 1)` for `text`. The runtime rejects the empty string before calling the handler. The structured error has `code` equal to `INVALID_ARGUMENT` and `retryable` equal to `false`. Supply at least one character before calling again.
+
 - A route call no exchange answers fails with `ROUTE_REFUSED`, so a test proves exactly which calls a tool makes.
 - `RecordedExchange.fail(...)` injects connection failures, so you can test `OUTCOME_UNKNOWN` handling.
 - Exchanges can live in JSON files (`src/main/resources/exchanges/item-1.json`) and be attached to an `@Example` with `exchanges = "exchanges/item-1.json"`.
