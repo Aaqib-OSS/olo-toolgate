@@ -89,6 +89,17 @@ variants of one workflow do not alias an immutable version in the same build.
 Choose a new `--version` after editing a previously imported configuration;
 an existing immutable workflow version cannot be overwritten with different
 content. Use the matching `--version` when running the local acceptance helper.
+
+Exercise: rebuild after a prompt edit. Build `interactive-summary` with
+`--version 1.0.0-guide.local.1` and import the archive. Then edit the agent
+prompt in `bot.json` and build again with `--version 1.0.0-guide.local.2`.
+The second build produces a new workflow version ID and a new `.olo` file name
+(`interactive-summary-interactive-summary-1.0.0-guide.local.2.olo`). Import that
+file as a new revision. Do not rebuild with `local.1` and different bytes, and do
+not expect the imported `local.1` revision to change; its immutable content stays
+as imported. See [`bot/build.py`](../../bot/build.py) for how the version is
+embedded in the workflow version ID and file name. This is a source-derived
+walkthrough, not an observed run.
 In [the summary profile](../../bot/configurations/interactive-summary/bot.json), `profileId`, the workflow `id` and its
 `workflowGroupId` all use `interactive-summary`. Its entry agent
 `interactive-summarizer` belongs to `interactive-summary-agents` in
