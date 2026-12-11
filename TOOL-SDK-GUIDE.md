@@ -357,6 +357,8 @@ When the handler pauses, inspect `name` in the variables panel. It should contai
 `Hi, Grace`. This uses the local test JVM. The [Java SDK verification guide](tool-sdk/java-sdk/README.md)
 covers running the tests from the command line.
 
+The [Java runtime test](tool-sdk/java-sdk/runtime-mcp/src/test/java/io/ololabs/toolgate/runtime/RuntimeTest.java) calls `echo` with `{"text":"","mood":"HAPPY"}`. The [fixture handler](tool-sdk/java-sdk/runtime-mcp/src/test/resources/fixtures/demo/acme/demo/DemoTools.java) declares `@Param(description = "Text", minLength = 1)` for `text`. The runtime rejects the empty string before calling the handler. The structured error has `code` equal to `INVALID_ARGUMENT` and `retryable` equal to `false`. Supply at least one character before calling again.
+
 - A route call no exchange answers fails with `ROUTE_REFUSED`, so a test proves exactly which calls a tool makes.
 - `RecordedExchange.fail(...)` injects connection failures, so you can test `OUTCOME_UNKNOWN` handling.
 - Exchanges can live in JSON files (`src/main/resources/exchanges/item-1.json`) and be attached to an `@Example` with `exchanges = "exchanges/item-1.json"`.
@@ -420,6 +422,8 @@ toolgate verify   build/toolgate/orders-0.1.0.olotool   # prints packageDigest
 For Java the executable is `artifacts/tool.jar`, a fat jar of your jar and its whole runtime class path, with `Main-Class` set, so a device needs only a JRE. Merging follows a few rules: your jar comes first, then dependencies in class-path order, and the first copy of a resource wins; `META-INF/services` files are merged; signatures, `module-info` and the dependencies' manifests are dropped. Two *different* copies of one class stop the build, naming both jars, because either choice could break the tool at run time; exclude one of the dependencies. ToolGate refuses a Java tool that needs anything besides its one jar. It validates its own output. The `packageDigest` is the SHA-256 of the checksums file, so it identifies the exact package. Administrators allow packages by that digest.
 
 Optional files under `marketplace/` (`listing.json`, `README.md`, `CHANGELOG.md`, `icon.png`), `tests/self-tests.json` and `sbom/cyclonedx.json` in the staging directory are included as well.
+
+For example, `toolgate init java-check --lang java` creates a Java starter at version `0.1.0`. After `toolgate pack` in that project, upload `build/toolgate/java-check-0.1.0.olotool` in **Server packages**. Keep its sibling `build/toolgate/java-check-0.1.0.tool-schema.json` for inspecting the tool definitions or preparing training data. The [CLI package commands](tool-sdk/cli/README.md#package-commands) describe how to regenerate the sidecar.
 
 **Tool schema for training.** Beside the package, `pack` also writes `<name>-<version>.tool-schema.json`: each tool's name, description, `useWhen`, effect and parameters (type, description, required, default, enum and bounds), with the full input and output schemas. Training pipelines read it to generate tool-calling examples so a model learns to emit valid calls. Declare phrasing hints and example values on the tool itself, so they change with it: `@Training` and `@TrainingValues` in Java, `training(...)` and `TrainingValues` in Python, a `"training"` block in `toolgate.json`. The build checks them against the tool (a `{name}` placeholder must name an input, an example must suit its type) and generates `training/annotations.json`; they are copied into the schema under each tool's `annotations`:
 
