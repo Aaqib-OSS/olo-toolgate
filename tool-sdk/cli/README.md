@@ -101,6 +101,8 @@ The staging directory holds `toolgate-package.json` and the artifacts it lists. 
 
 The same inputs give the same bytes in any directory or machine.
 
+Suppose two builds export `example.hello/hello` with the same descriptor, but the second build contains a different executable. Its `toolDescriptorDigest` can stay `sha256:aaaa…` while its `packageDigest` changes from `sha256:bbbb…` to `sha256:cccc…`. These shortened values are illustrative. To inspect a real archive, run `toolgate validate build/toolgate/hello-0.1.0.olotool` from the Python starter. Compare the digest beside the tool ID with the line labeled `packageDigest`. The [descriptor specification](../spec/descriptor/README.md#1-scope) lists the fields that contribute to the tool digest.
+
 ## Tool schema
 
 After packing, `pack` writes `<package>.tool-schema.json` beside the `.olotool` ([src/tool_schema.rs](src/tool_schema.rs)). It holds what a training pipeline needs to teach a model to call the tools: per tool, `toolId`, `name`, `mcpName`, `kind`, `title`, `description`, `useWhen`, `effect`, a flat `parameters` list (`name`, `type`, `description`, `required`, `default`, `enum`, `sensitive`, `constraints`), the full `inputSchema` and `outputSchema`, and `annotations`. Annotations are declared on the tools (`@Training`, `training(...)`, a `"training"` block; see [../spec/authoring/training.md](../spec/authoring/training.md)); the SDK build generates `training/annotations.json` in the staging directory, keyed by tool local name, and `pack` also writes it beside the `.olotool`. A key that names no tool is refused, and so is a file without the `generatedBy` mark or a `training/annotations.json` in a tool project: hints are never written by hand. The file is not packaged, so no digest changes.
